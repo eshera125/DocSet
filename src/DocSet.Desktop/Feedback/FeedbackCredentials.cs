@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace DocSet.Desktop.Feedback;
 
-internal sealed record FeedbackConnectionSettings(string? GoogleClientId = null, string? DriveFolderId = null);
+internal sealed record FeedbackConnectionSettings(string? GoogleClientId = null, string? DriveFolderId = null, string? RelayUrl = null);
 
 /// <summary>Separate current-user protected credentials and non-secret Drive configuration for feedback only.</summary>
 internal sealed class FeedbackCredentialStore(string? root = null)

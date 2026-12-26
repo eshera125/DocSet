@@ -56,11 +56,12 @@ internal static class FeedbackListWindow
             };
             refresh.Click += async (_, _) =>
             {
-                if (grid.SelectedItem is not FeedbackReport { IssueUrl: { } url } report) return;
+                if (grid.SelectedItem is not FeedbackReport { IssueUrl: not null } report) return;
                 refresh.IsEnabled = false;
                 try
                 {
-                    string? state = await new GitHubIssuesClient(new FeedbackCredentialStore()).GetIssueStateAsync(url, CancellationToken.None);
+                    var relay = new RelayFeedbackClient(RelayFeedbackClient.ResolveBaseUrl(credentials: new FeedbackCredentialStore()));
+                    string? state = await relay.GetIssueStateAsync(report.Id, CancellationToken.None);
                     store.Update(report.Id, current => current with { IssueState = state });
                     Reload();
                 }

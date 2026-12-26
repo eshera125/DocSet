@@ -116,12 +116,17 @@
         <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="0,0,0,1" MinHeight="{StaticResource TopBarHeight}" Padding="6,4">
             <DockPanel LastChildFill="True">
-                <!-- Правая группа: Меню ⋯, Сохранить, Настройки ⚙, Быстрая тема -->
+                <!-- Правая группа: Меню ⋯, Сохранить, Настройки ⚙, Обратная связь, Быстрая тема -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource IconButton}" Click="OnQuickThemeToggle" Margin="0,0,4,0"
                             AutomationProperties.AutomationId="QuickThemeToggle"
                             AutomationProperties.Name="Переключить тему" ToolTip="Переключить светлую / тёмную тему">
                         <TextBlock Text="&#xE793;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Click="OnFeedback" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="FeedbackQuickButton"
+                            AutomationProperties.Name="Обратная связь" ToolTip="Обратная связь (Ctrl+Alt+F)">
+                        <TextBlock Text="&#xED15;" Style="{StaticResource IconText}" />
                     </Button>
                     <Button Style="{StaticResource IconButton}" Click="OnOpenSettings" Margin="0,0,4,0"
                             AutomationProperties.AutomationId="SettingsQuickButton"

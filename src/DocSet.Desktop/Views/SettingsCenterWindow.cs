@@ -792,22 +792,22 @@ internal static class SettingsCenterWindow
 
         // ===== Обратная связь =====
         var feedback = CreateSection(SettingsSection.Feedback, "Обратная связь", "\uE119", "SettingsNavFeedback",
-            "Подключение приватных хранилищ, авторизация и локальная очередь обращений.");
+            "Отправка обращений напрямую через сервер поддержки без токенов и OAuth.");
         {
             var body = new StackPanel();
-            body.Children.Add(Body("Обращения сохраняются отдельно от рабочих баз DocSet. Токен GitHub Issues хранится отдельно от токена обновлений и защищается DPAPI."));
-            var manage = MakeButton("Настроить Drive и GitHub Issues…", "SegmentButton", "SettingsOpenFeedbackConnectionsButton");
+            body.Children.Add(Body("Обращения и выбранные вложения отправляются на сервер обратной связи DocSet без настройки Google Drive и GitHub PAT. Локальная очередь сохраняется отдельно от рабочих баз."));
+            var manage = MakeButton("Сервер обратной связи…", "ToolbarButton", "SettingsOpenFeedbackConnectionsButton");
             manage.HorizontalAlignment = HorizontalAlignment.Left;
             manage.Margin = new Thickness(0, 8, 0, 0);
             manage.Click += (_, _) => { window.Close(); actions.OpenFeedbackSettings?.Invoke(); };
             body.Children.Add(manage);
-            var openLocal = MakeButton("Мои обращения…", "ToolbarButton", "SettingsOpenMyFeedbackButton");
+            var openLocal = MakeButton("Мои обращения…", "SegmentButton", "SettingsOpenMyFeedbackButton");
             openLocal.HorizontalAlignment = HorizontalAlignment.Left;
             openLocal.Margin = new Thickness(0, 4, 0, 0);
             openLocal.Click += (_, _) => { window.Close(); FeedbackListWindow.Show(owner ?? System.Windows.Application.Current.MainWindow!); };
             body.Children.Add(openLocal);
-            AddCard(feedback, "Подключения и очередь", "Google Drive хранит приватные вложения; GitHub Issues используется как реестр. Локальная очередь сохраняется до подтверждения доставки.",
-                body, "обратная связь github issues google drive oauth очередь токен", "SettingsFeedbackConnectionsCard");
+            AddCard(feedback, "Отправка и очередь", "Для обычной работы достаточно нажать кнопку обратной связи на верхней панели (Ctrl+Alt+F). Токены и OAuth пользователю не нужны.",
+                body, "обратная связь поддержка сервер очередь relay", "SettingsFeedbackConnectionsCard");
         }
 
         // ===== Компоновка окна: поиск + вертикальная навигация + правое тело =====

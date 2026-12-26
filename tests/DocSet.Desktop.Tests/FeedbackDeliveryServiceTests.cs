@@ -118,4 +118,46 @@ public sealed class FeedbackDeliveryServiceTests
         Assert.True(File.Exists(attachmentCopy));
         Assert.Equal(0, issues.Calls);
     }
+
+    [Fact]
+    public async Task Relay_delivery_sends_multipart_without_tokens_and_marks_report_sent()
+    {
+        using var temp = new FeedbackStoreTests.TempDirectory();
+        Directory.CreateDirectory(temp.Root);
+        string source = Path.Combine(temp.Root, "shot.png");
+        await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+        var store = new FeedbackStore(Path.Combine(temp.Root, "queue"));
+        var report = store.Save(FeedbackKind.Bug, "Relay test", "Body text", [source], false, null);
+
+        string? capturedPath = null;
+        string? capturedContentType = null;
+        using var http = new System.Net.Http.HttpClient(new StubHandler(req =>
+        {
+            capturedPath = req.RequestUri?.AbsolutePath;
+            capturedContentType = req.Content?.Headers.ContentType?.MediaType;
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new System.Net.Http.StringContent(
+                    """{"reportId":"00000000-0000-0000-0000-000000000000","issueUrl":"https://github.com/eshera125/DocSet-feedback/issues/42","status":"sent"}""",
+                    System.Text.Encoding.UTF8,
+                    "application/json"),
+            };
+        }));
+
+        var relay = new RelayFeedbackClient("https://feedback.example.test", http);
+        var service = new FeedbackDeliveryService(store, new FeedbackCredentialStore(Path.Combine(temp.Root, "credentials")), relay: relay);
+
+        var sent = await service.SendAsync(report.Id, null, CancellationToken.None);
+
+        Assert.Equal("/api/feedback", capturedPath);
+        Assert.Equal("multipart/form-data", capturedContentType);
+        Assert.Equal(FeedbackStatus.Sent, sent.Status);
+        Assert.Equal("https://github.com/eshera125/DocSet-feedback/issues/42", sent.IssueUrl);
+    }
+
+    private sealed class StubHandler(Func<System.Net.Http.HttpRequestMessage, System.Net.Http.HttpResponseMessage> handler) : System.Net.Http.HttpMessageHandler
+    {
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(handler(request));
+    }
 }
