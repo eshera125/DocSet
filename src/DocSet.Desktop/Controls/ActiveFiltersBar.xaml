@@ -1,0 +1,44 @@
+<UserControl x:Class="DocSet.Desktop.Controls.ActiveFiltersBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Visibility="{Binding HasActiveFilters, Converter={StaticResource BoolToVisibility}}"
+             AutomationProperties.AutomationId="ActiveFiltersBar">
+    <UserControl.Resources>
+        <DataTemplate x:Key="SharedFilterChipTemplate">
+            <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource PillRadius}" Padding="6,1,3,1" Margin="0,1,4,1">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DisplayText}" FontSize="{DynamicResource FontSizeXSmall}"
+                               Foreground="{DynamicResource AccentSoftTextBrush}" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding RemoveCommand}"
+                            Padding="3,0" MinHeight="16" Margin="3,0,0,0"
+                            ToolTip="Снять фильтр" AutomationProperties.Name="Снять фильтр">
+                        <TextBlock Text="×" FontWeight="Bold" FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource AccentSoftTextBrush}" />
+                    </Button>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,1,1,0"
+            Padding="7,3">
+        <DockPanel LastChildFill="True">
+            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Сбросить все"
+                    Command="{Binding ClearFiltersCommand}" VerticalAlignment="Center" Margin="8,0,2,0"
+                    AutomationProperties.AutomationId="ClearAllFiltersButton"
+                    AutomationProperties.Name="Сбросить фильтры" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Фильтры:" Style="{StaticResource MicroCaptionText}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <ItemsControl ItemsSource="{Binding ActiveFilters}" ItemTemplate="{StaticResource SharedFilterChipTemplate}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

@@ -1,0 +1,68 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Единая дизайн-система Compact — светлая палитра (H.2.1 / H.3.1) -->
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F0F3F8" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#F7F9FC" />
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="BadgeNeutralBrush" Color="#EAEFF5" />
+
+    <SolidColorBrush x:Key="LineBrush" Color="#C8D3E0" />
+    <SolidColorBrush x:Key="SubtleLineBrush" Color="#DFE6EF" />
+    <SolidColorBrush x:Key="GridLineBrush" Color="#DFE6EF" />
+
+    <SolidColorBrush x:Key="TextBrush" Color="#142437" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#4A5D73" />
+    <SolidColorBrush x:Key="FaintTextBrush" Color="#64788E" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#1754AB" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E4EEFD" />
+    <SolidColorBrush x:Key="AccentSoftTextBrush" Color="#124286" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#EAF0F8" />
+    <SolidColorBrush x:Key="PressedBrush" Color="#D5E0EE" />
+
+    <SolidColorBrush x:Key="HeaderBrush" Color="#F2F5FA" />
+    <SolidColorBrush x:Key="AltRowBrush" Color="#F8FAFD" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#DCEBFF" />
+    <SolidColorBrush x:Key="SelectionInactiveBrush" Color="#E7EEF5" />
+    <SolidColorBrush x:Key="FocusBrush" Color="#1659B5" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#146339" />
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#E3F5EB" />
+    <SolidColorBrush x:Key="SuccessDotBrush" Color="#1D8A4E" />
+
+    <SolidColorBrush x:Key="ErrorBrush" Color="#A1261E" />
+    <SolidColorBrush x:Key="ErrorSoftBrush" Color="#FDEBE9" />
+    <SolidColorBrush x:Key="ErrorDotBrush" Color="#C9352B" />
+
+    <SolidColorBrush x:Key="WarningBrush" Color="#8A460A" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#FFF2DB" />
+    <SolidColorBrush x:Key="WarningDotBrush" Color="#C96A0B" />
+
+    <SolidColorBrush x:Key="SidebarBrush" Color="#E9EEF6" />
+    <SolidColorBrush x:Key="SidebarHoverBrush" Color="#DDE7F6" />
+    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#D2E3FC" />
+    <SolidColorBrush x:Key="SidebarTextBrush" Color="#142437" />
+    <SolidColorBrush x:Key="SidebarMutedBrush" Color="#4A5D73" />
+
+    <SolidColorBrush x:Key="StatusDraftBrush" Color="#FFF2DB" />
+    <SolidColorBrush x:Key="StatusDraftTextBrush" Color="#8A460A" />
+    <SolidColorBrush x:Key="StatusDraftDotBrush" Color="#C96A0B" />
+
+    <SolidColorBrush x:Key="StatusReadyBrush" Color="#E3F5EB" />
+    <SolidColorBrush x:Key="StatusReadyTextBrush" Color="#146339" />
+    <SolidColorBrush x:Key="StatusReadyDotBrush" Color="#1D8A4E" />
+
+    <SolidColorBrush x:Key="StatusSignedBrush" Color="#E8EEFD" />
+    <SolidColorBrush x:Key="StatusSignedTextBrush" Color="#274690" />
+    <SolidColorBrush x:Key="StatusSignedDotBrush" Color="#3B62C4" />
+
+    <SolidColorBrush x:Key="StatusCanceledBrush" Color="#ECEFF3" />
+    <SolidColorBrush x:Key="StatusCanceledTextBrush" Color="#556476" />
+    <SolidColorBrush x:Key="StatusCanceledDotBrush" Color="#7D8B9C" />
+
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#1754AB" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#12458F" />
+    <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#0F3772" />
+</ResourceDictionary>

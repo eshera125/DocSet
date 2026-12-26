@@ -1,0 +1,29 @@
+<UserControl x:Class="DocSet.Desktop.Views.PeopleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:DocSet.Desktop.Views"
+             Background="{DynamicResource AppBackgroundBrush}"
+             TextElement.FontFamily="{StaticResource UiFont}"
+             TextElement.FontSize="{DynamicResource FontSizeBase}">
+
+    <!-- Люди (общий справочник) и их назначения на объекте: Person ≠ Organization ≠ PersonAssignment. -->
+    <Grid Margin="{StaticResource PageInset}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="2*" />
+            <RowDefinition Height="6" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="3*" />
+        </Grid.RowDefinitions>
+        <WrapPanel Margin="0,0,0,6">
+            <TextBlock Style="{StaticResource TitleText}" Text="Люди и подписанты" Margin="0,0,10,0" />
+            <ToggleButton x:Name="ShowAssignments" Content="Назначения" Visibility="Collapsed" Style="{StaticResource CompactToggleButton}"
+                          AutomationProperties.AutomationId="TogglePeopleAssignments"
+                          Checked="OnLayoutChanged" Unchecked="OnLayoutChanged" />
+        </WrapPanel>
+        <views:RecordGridView x:Name="PersonRows" Grid.Row="1" DataContext="{Binding Persons}" />
+        <GridSplitter x:Name="PeopleSplitter" Grid.Row="2" HorizontalAlignment="Stretch" Background="{DynamicResource LineBrush}" />
+        <TextBlock x:Name="AssignmentsLabel" Grid.Row="3" Text="Назначения на этом объекте" Style="{StaticResource SectionHeadingText}" Margin="0,4,0,4" />
+        <views:RecordGridView x:Name="AssignmentRows" Grid.Row="4" DataContext="{Binding Assignments}" />
+    </Grid>
+</UserControl>

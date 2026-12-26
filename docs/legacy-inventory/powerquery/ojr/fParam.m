@@ -1,0 +1,1 @@
+(aParam as text)=> Excel.CurrentWorkbook(){[Name="tParam"]}[Content]{[Param=aParam]}[Value]

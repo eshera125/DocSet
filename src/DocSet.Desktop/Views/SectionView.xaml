@@ -1,0 +1,40 @@
+<UserControl x:Class="DocSet.Desktop.Views.SectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:DocSet.Desktop.Views"
+             Background="{DynamicResource AppBackgroundBrush}"
+             TextElement.FontFamily="{StaticResource UiFont}"
+             TextElement.FontSize="{DynamicResource FontSizeBase}">
+
+    <!-- Раздел-справочник с одной Excel-подобной таблицей (РД, НТД, организации). -->
+    <DockPanel Margin="{StaticResource PageInset}">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <TextBlock Style="{StaticResource TitleText}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource SubtitleText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource TextBrush}" Margin="2,4,0,0"
+                   Visibility="{Binding Message, Converter={StaticResource NonEmptyToVisibility}}" TextWrapping="Wrap" />
+        <views:RecordGridView DataContext="{Binding Grid}">
+            <views:RecordGridView.ToolbarContent>
+                <WrapPanel
+                            Visibility="{Binding DataContext.HasFiles, RelativeSource={RelativeSource AncestorType=views:SectionView}, Converter={StaticResource BoolToVisibility}}">
+                    <views:FileActionsButton ContextMenu="{StaticResource DocumentFileMenu}"
+                            DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=views:SectionView}}" />
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding DataContext.NewRevisionCommand, RelativeSource={RelativeSource AncestorType=views:SectionView}}"
+                            AutomationProperties.AutomationId="NewDocumentRevision"
+                            Visibility="{Binding DataContext.HasRevisions, RelativeSource={RelativeSource AncestorType=views:SectionView}, Converter={StaticResource BoolToVisibility}}"
+                            ToolTip="Выпущена новая редакция раздела: создать новую запись (прежняя остаётся в старых актах)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8C8;" Style="{StaticResource IconText}" Margin="0,0,6,0" />
+                            <TextBlock Text="Новая редакция…" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButton}" Content="Подключить РД рабочей базы…"
+                            AutomationProperties.AutomationId="TransferDesignDocuments"
+                            Command="{Binding DataContext.TransferDesignCommand, RelativeSource={RelativeSource AncestorType=views:SectionView}}"
+                            Visibility="{Binding DataContext.CanTransferDesign, RelativeSource={RelativeSource AncestorType=views:SectionView}, Converter={StaticResource BoolToVisibility}}" />
+                </WrapPanel>
+            </views:RecordGridView.ToolbarContent>
+        </views:RecordGridView>
+    </DockPanel>
+</UserControl>

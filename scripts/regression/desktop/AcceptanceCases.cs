@@ -1,0 +1,299 @@
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
+using System.Windows.Automation;
+using System.Windows.Input;
+using DocSet.Application.Generation;
+using DocSet.Application.Library;
+using DocSet.Application.Objects;
+using DocSet.Documents.Aosr;
+using DocSet.Documents.Registry;
+using DocSet.Domain.Acts;
+using DocSet.Domain.Library;
+using DocSet.Domain.Objects;
+using DocSet.Infrastructure.Library;
+using DocSet.Infrastructure.Sqlite;
+using DocSet.Infrastructure.Workspace;
+using Microsoft.Data.Sqlite;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Writer;
+using static DocSet.Desktop.Acceptance.DesktopDriver;
+
+namespace DocSet.Desktop.Acceptance;
+
+internal sealed partial class AcceptanceCases(DesktopDriver driver, string root, string templates, bool generatePdf)
+{
+    private readonly FileSystemObjectWorkspace _workspace = new(Path.Combine(root, "workspace"));
+    private static readonly LibraryChanges NoLibraryChanges = LibraryChanges.Upsert(LibrarySnapshot.Empty);
+
+    private ObjectLocation Seed(string name) => ObjectSetup.Create(_workspace, name, "", templates);
+
+    private static ObjectSession Read(FileSystemObjectWorkspace workspace, ObjectLocation location) =>
+        ObjectSession.Open(workspace, location, new AosrDocumentRenderer(), new RegistryRenderer());
+
+    private (Process Process, AutomationElement Main) Start(FileSystemObjectWorkspace? workspace = null)
+    {
+        var process = driver.Launch("--workspace", (workspace ?? _workspace).Root);
+        var main = Window(process, "DocSet");
+        Find(main, "CreateWorkingObject");
+        return (process, main);
+    }
+
+    private static AutomationElement Working(AutomationElement main, string name) =>
+        Wait($"working object {name}", () => main.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.AutomationIdProperty, "WorkingObject")).Cast<AutomationElement>()
+            .FirstOrDefault(e => !e.Current.IsOffscreen && e.Current.Name == name));
+
+    private static void Open(AutomationElement main, string name)
+    {
+        Invoke(Working(main, name));
+        Find(main, "SaveObject");
+    }
+
+    private static void ShowActs(AutomationElement main)
+    {
+        // Opening an object can already show the act grid while the sidebar button is unrealized.
+        var target = Wait("act grid or act navigation", () => Locate(main, "ActsGrid") ??
+            Locate(main, "Acts", enabled: true, pattern: InvokePattern.Pattern));
+        if (target.Current.AutomationId == "Acts") Invoke(target);
+    }
+
+    private static AutomationElement Notice(Process process, string expected, string title = "DocSet")
+    {
+        var dialog = Window(process, title, native: true);
+        string text = Text(dialog);
+        Require(text.Contains(expected, StringComparison.OrdinalIgnoreCase), $"Expected '{expected}' in dialog, got '{text}'.");
+        return dialog;
+    }
+
+    private static long Revision(ObjectLocation location)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = FileSystemObjectWorkspace.DatabasePath(location), Mode = SqliteOpenMode.ReadOnly, Pooling = false,
+        }.ToString());
+        connection.Open();
+        using var query = connection.CreateCommand();
+        query.CommandText = "SELECT value FROM save_revision";
+        return (long)query.ExecuteScalar()!;
+    }
+
+    private static void Save(AutomationElement main, ObjectLocation location)
+    {
+        long previous = Revision(location);
+        Invoke(main, "SaveObject");
+        Until("new persisted object revision", () => Revision(location) > previous);
+    }
+
+    private static void Address(AutomationElement main, ObjectLocation location, string value, bool paste = false)
+    {
+        var card = Find(main, "Object", enabled: true, pattern: InvokePattern.Pattern);
+        Focus(main, card);
+        Invoke(card);
+        var field = Find(main, "ObjectAddress");
+        if (paste) Paste(main, field, value, () => Value(field) == value);
+        else ((ValuePattern)field.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
+        long previous = Revision(location);
+        Keys(main, Find(main, "ObjectName"), Key.LeftCtrl, Key.S);
+        Until("keyboard save persisted the object", () => Revision(location) > previous);
+    }
+
+    private static void Require(bool condition, string detail)
+    {
+        if (!condition) throw new InvalidOperationException(detail);
+    }
+
+    private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+
+    private static AutomationElement FirstItem(AutomationElement container) =>
+        Wait("first list item", () => container.FindFirst(TreeScope.Children,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem)));
+
+    private static void Choose(AutomationElement combo, string label)
+    {
+        var pattern = (ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+        pattern.Expand();
+        Select(Find(combo, label, byName: true, pattern: SelectionItemPattern.Pattern));
+    }
+
+    private static void OpenContextMenu(Process process, AutomationElement main, AutomationElement control, string menuItem)
+    {
+        Keys(main, control, Key.LeftShift, Key.F10);
+        Invoke(InProcess(process, menuItem, ControlType.MenuItem));
+    }
+
+    public void EditingLease()
+    {
+        var a = Seed("Lease A");
+        var b = Seed("Lease B");
+        var primer = Start();
+        Open(primer.Main, a.Name);
+        Close(primer.Process, primer.Main);
+
+        var first = Start();
+        var second = Start();
+        Open(first.Main, a.Name);
+        Invoke(second.Main, "RecentObject");
+        Invoke(Notice(second.Process, "Рабочая база уже открыта"), "2");
+        Require(Locate(second.Main, "CreateWorkingObject") is not null, "Rejected recent open left the start page.");
+
+        Invoke(second.Main, "OpenObjectFolder");
+        FolderOrFile(second.Process, "Папка объекта DocSet", a.Folder);
+        var busy = Notice(second.Process, "Рабочая база уже открыта");
+        Require(Text(busy).Contains(FileSystemObjectWorkspace.DatabasePath(a), StringComparison.OrdinalIgnoreCase),
+            "Opening through the folder picker did not reach the held database.");
+        Invoke(busy, "2");
+        Open(second.Main, b.Name);
+        Address(first.Main, a, "Keyboard address A");
+        Address(second.Main, b, "Keyboard address B");
+        Close(first.Process, first.Main);
+
+        var newHolder = Start();
+        Open(newHolder.Main, a.Name);
+        Invoke(newHolder.Main, "Object");
+        Require(Value(Find(newHolder.Main, "ObjectAddress")) == "Keyboard address A", "Address A was not restored after normal close.");
+        driver.Kill(newHolder.Process);
+        var final = Start();
+        Open(final.Main, a.Name);
+        Invoke(final.Main, "Object");
+        Require(Value(Find(final.Main, "ObjectAddress")) == "Keyboard address A", "Saved address A missing after force stop.");
+        Close(final.Process, final.Main);
+        Close(second.Process, second.Main);
+        using var firstDb = Read(_workspace, a);
+        using var secondDb = Read(_workspace, b);
+        Require(firstDb.Catalog.Site.Address == "Keyboard address A" && secondDb.Catalog.Site.Address == "Keyboard address B",
+            "Independent object saves did not reach their databases.");
+    }
+
+    private string Pdf(string file, string title)
+    {
+        string path = Path.Combine(_workspace.Root, file);
+        using var pdf = new PdfDocumentBuilder();
+        var font = pdf.AddStandard14Font(Standard14Font.Helvetica);
+        pdf.AddPage(PageSize.A4).AddText(title, 20, new PdfPoint(70, 730), font);
+        File.WriteAllBytes(path, pdf.Build());
+        return path;
+    }
+
+    private static void Confirm(AutomationElement dialog) => Invoke(dialog, "ConfirmForm");
+
+    public void WorkspaceWorkflow()
+    {
+        var desktop = Start();
+        var main = desktop.Main;
+        Invoke(main, "CreateWorkingObject");
+        var dialog = Window(desktop.Process, "Новое строительство");
+        Value(dialog, "name", "Synthetic site");
+        Confirm(dialog);
+        dialog = Window(desktop.Process, "Новый рабочий объект");
+        Value(dialog, "name", "Workflow");
+        Value(dialog, "official", "Synthetic construction card");
+        Confirm(dialog);
+        Find(main, "ObjectAddress");
+        var location = _workspace.ListObjects().Single();
+        Address(main, location, "Synthetic address", paste: true);
+        Invoke(main, "AddCustomer");
+        dialog = Window(desktop.Process, "Новая организация");
+        Value(dialog, "name", "Synthetic customer");
+        Value(dialog, "req", "Synthetic requisites");
+        Confirm(dialog);
+        Invoke(main, "CustomerSupervisor");
+        dialog = Window(desktop.Process, "Представитель:");
+        SetComboText(dialog, "fio", "Synthetic Person");
+        SetComboText(dialog, "org", "Synthetic customer");
+        Value(dialog, "pos", "Engineer");
+        Confirm(dialog);
+        Save(main, location);
+
+        Invoke(main, "Materials");
+        ((TogglePattern)Find(main, "LibraryPanelToggle").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        Select(Find(main, "Новая карточка", byName: true, pattern: SelectionItemPattern.Pattern));
+        Value(main, "NewMaterialName", "Synthetic pipe");
+        Invoke(main, "Создать и добавить", byName: true);
+        ((TogglePattern)Find(main, "LibraryPanelToggle").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        var grid = Find(Find(main, "ObjectRows"), "Grid");
+        SelectCell(main, grid, 0, 0);
+        if (Locate(main, "DocumentMode", pattern: TogglePattern.Pattern) is { } mode &&
+            mode.GetCurrentPattern(TogglePattern.Pattern) is TogglePattern toggle &&
+            toggle.Current.ToggleState == ToggleState.Off)
+        {
+            toggle.Toggle();
+        }
+        Invoke(main, "Добавить документ…", byName: true);
+        dialog = Window(desktop.Process, "Добавить документ");
+        SetComboText(dialog, "Kind", "Паспорт");
+        Value(dialog, "Number", "QA-101");
+        Value(dialog, "Sheets", "1");
+        string original = Pdf("attachment.pdf", "Synthetic material attachment");
+        Value(dialog, "File", original);
+        Confirm(dialog);
+        string expectedHash = Hash(original);
+        Until("attachment persisted with document number and hash", () => ReadDocuments(location)
+            .Any(d => d.Number == "QA-101" && string.Equals(d.FileHash, expectedHash, StringComparison.OrdinalIgnoreCase)), 60);
+
+        Invoke(main, "Acts");
+        Invoke(main, "Добавить акт", byName: true);
+        OpenActEditor(main);
+        Value(main, "ActWorkName", "Synthetic pipe installation");
+        Invoke(main, "OutlinePoint3");
+        Select(FirstItem(Find(main, "MaterialList")));
+        Invoke(main, "Добавить выбранные материалы", byName: true);
+        Save(main, location);
+        Close(desktop.Process, main);
+
+        var reopened = Start();
+        Invoke(reopened.Main, "RecentObject");
+        Find(reopened.Main, "SaveObject");
+        Invoke(reopened.Main, "Object");
+        Require(Value(Find(reopened.Main, "ObjectName")) == "Synthetic construction card" &&
+            Value(Find(reopened.Main, "ObjectAddress")) == "Synthetic address", "Persisted object card did not reopen.");
+        Close(reopened.Process, reopened.Main);
+
+        using var saved = Read(_workspace, location);
+        var act = saved.InitialActs.Single();
+        var material = saved.Catalog.ObjectMaterials.Single();
+        var document = material.Documents.Single();
+        Require(act.WorkName == "Synthetic pipe installation" && act.Materials.Single().DocumentIds.Contains(document.Id),
+            "Saved act did not retain its selected attachment.");
+        Require(saved.Catalog.Site.CustomerId is not null && saved.Library.Load().Persons.Single().FullName == "Synthetic Person",
+            "Saved organization or representative is missing.");
+        Require(document.Number == "QA-101" && document.FilePath is not null &&
+            Hash(Path.Combine(location.Folder, document.FilePath)) == Hash(original), "The PDF bytes stored for the object differ.");
+    }
+
+    private static void OpenActEditor(AutomationElement main)
+    {
+        if (Locate(main, "ActWorkName") is null && Locate(main, "ActStatus") is null)
+            Invoke(main, "DetailsSwitch");
+    }
+
+    private static void SetComboText(AutomationElement dialog, string id, string value)
+    {
+        var combo = Find(dialog, id);
+        if (combo.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) && !((ValuePattern)pattern).Current.IsReadOnly)
+            ((ValuePattern)pattern).SetValue(value);
+        else
+        {
+            var edit = combo.FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+            ((ValuePattern)edit.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
+        }
+    }
+
+    private static AutomationElement Cell(AutomationElement grid, int row, int column) =>
+        Wait($"grid cell {row}, {column}", () =>
+        {
+            var pattern = (GridPattern)grid.GetCurrentPattern(GridPattern.Pattern);
+            return pattern.Current.RowCount > row ? pattern.GetItem(row, column) : null;
+        });
+
+    private static AutomationElement SelectCell(AutomationElement main, AutomationElement grid, int row, int column)
+    {
+        var cell = Cell(grid, row, column);
+        if (cell.TryGetCurrentPattern(ScrollItemPattern.Pattern, out object pattern)) ((ScrollItemPattern)pattern).ScrollIntoView();
+        Focus(main, cell);
+        return cell;
+    }
+}

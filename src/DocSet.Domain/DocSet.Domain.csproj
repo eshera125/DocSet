@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Доменная модель DocSet (Фаза 1C, первый vertical slice АОСР): объект, организации, люди и назначения,
+    материалы и их документы, РД, НТД, исполнительные документы, акты и правила (номер, автоназвание, тексты пунктов АОСР).
+    Без зависимостей: ни WPF, ни SQLite, ни Open XML, ни Excel, ни файловой системы.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DocSet.Domain</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DocSet.Domain.Tests" />
+  </ItemGroup>
+
+</Project>

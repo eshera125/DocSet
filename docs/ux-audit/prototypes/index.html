@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DocSet — H.2.1. Интерактивный прототип Compact</title>
+  <style>
+    :root {
+      --bg: #F3F6FA; --surface: #FFFFFF; --surface-2: #F8FAFC;
+      --border: #CBD5E1; --subtle: #E2E8F0;
+      --text: #142437; --muted: #4A5D73;
+      --accent: #1754AB; --accent-soft: #E4EEFD;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111924; --surface: #182432; --surface-2: #1E2C3C;
+        --border: #3B4E64; --subtle: #28384A;
+        --text: #EDF3FA; --muted: #B0C2D6;
+        --accent: #7FB5FF; --accent-soft: #1F3755;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5; padding: 28px 20px;
+    }
+    .wrap { max-width: 1000px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 24px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 99px;
+      background: var(--accent-soft); color: var(--accent);
+    }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: 13.5px; }
+    .hero {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 20px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .btn-primary {
+      display: inline-block; text-align: center; text-decoration: none;
+      background: var(--accent); color: #fff; font-weight: 600; font-size: 13.5px;
+      padding: 9px 18px; border-radius: 5px;
+    }
+    @media (prefers-color-scheme: dark) { .btn-primary { color: #0B1F3A; } }
+    .links { display: flex; flex-wrap: wrap; gap: 6px; }
+    .links a {
+      font-size: 12px; text-decoration: none; color: var(--text);
+      padding: 4px 9px; border-radius: 4px; border: 1px solid var(--subtle);
+      background: var(--surface-2);
+    }
+    .links a:hover { border-color: var(--accent); color: var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .item {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+      padding: 13px 15px; font-size: 12.5px;
+    }
+    .item h3 { margin: 0 0 5px; font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .item h3 a { font-size: 11.5px; color: var(--accent); text-decoration: none; font-weight: 500; }
+    .item h3 a:hover { text-decoration: underline; }
+    .item p { margin: 0; color: var(--muted); }
+    .item code {
+      background: var(--surface-2); border: 1px solid var(--subtle);
+      border-radius: 3px; padding: 0 4px; font-size: 11px; color: var(--text);
+    }
+    .note {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+      padding: 12px 16px; font-size: 12.5px; color: var(--muted);
+    }
+    .note strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>DocSet · H.2.1. Интерактивный прототип Compact <span class="badge">Утверждённое направление</span></h1>
+    <p class="sub">Единая дизайн-система <strong>Compact</strong> с независимой настройкой темы, плотности таблиц, размера текста и ширины правого инспектора. Работает локально без интернета на синтетических данных.</p>
+
+    <div class="hero">
+      <div class="hero-top">
+        <div>
+          <strong>Единая точка входа: <code>compact.html</code></strong>
+          <div style="font-size:12.5px;color:var(--muted);">Базовая конфигурация: светлая тема · строки 25 px · текст 12 px · инспектор 430 px · сетка в Excel-стиле.</div>
+        </div>
+        <a class="btn-primary" href="compact.html">Открыть прототип Compact →</a>
+      </div>
+      <div class="links">
+        <a href="compact.html#acts">Акты (таблица + инспектор)</a>
+        <a href="compact.html#materials">Материалы</a>
+        <a href="compact.html#all-docs">Все документы объекта</a>
+        <a href="compact.html#materials-table">Документы материала таблицей</a>
+        <a href="compact.html#gsearch">Глобальный поиск</a>
+        <a href="compact.html?scope=all#gsearch">Поиск по всем объектам</a>
+        <a href="compact.html#menu">Меню ⋯</a>
+        <a href="compact.html#settings">Внешний вид и настройки</a>
+        <a href="compact.html#ai">AI-распознавание</a>
+        <a href="compact.html#batch">Пакетный выпуск</a>
+        <a href="compact.html?theme=dark#acts">Тёмная тема</a>
+        <a href="compact.html?density=comfortable&font=13#acts">Свободнее (30 px / 13 px)</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="item">
+        <h3>1. Акты и инспектор АОСР <a href="compact.html#acts">Открыть →</a></h3>
+        <p>Последовательная карточка по структуре Приказа № 344/пр. Переключатель <code>Свернуть в сводку</code> показывает компактный обзор заполненных сведений по всем секциям, а <code>→ Незаполненные</code> циклически переводит фокус прямо на пустое или ошибочное поле.</p>
+      </div>
+      <div class="item">
+        <h3>2. Материалы и документы <a href="compact.html#all-docs">Открыть →</a></h3>
+        <p>Реестр материалов с правым инспектором, полноширинная таблица документов выбранного материала (<code>⤢ Документы таблицей</code>) и общий реестр <strong>«Все документы объекта»</strong> с фильтрами просроченных/без файла и переходом к материалу.</p>
+      </div>
+      <div class="item">
+        <h3>3. Глобальный поиск <a href="compact.html?scope=all#gsearch">Открыть →</a></h3>
+        <p>Переход к конкретному документу, материалу или акту, включая записи других объектов (автопереключение объекта), категория <strong>Команды</strong> приложения и кнопка возврата к предыдущему рабочему контексту (<code>← Назад</code> / <code>Alt+←</code>).</p>
+      </div>
+      <div class="item">
+        <h3>4. Вертикальное меню ⋯ <a href="compact.html#menu">Открыть →</a></h3>
+        <p>Компактное вертикальное меню с раскрывающимися каскадными категориями (<code>Файл ▸</code>, <code>Правка ▸</code>, <code>Вид ▸</code>, <code>Настройки ▸</code>, <code>Инструменты ▸</code>, <code>Справка ▸</code>) по аналогии с классическими настольными приложениями.</p>
+      </div>
+      <div class="item">
+        <h3>5. Excel-таблица + инспектор <a href="compact.html#acts">Открыть →</a></h3>
+        <p>Выделение ячеек и диапазонов мышью или <code>Shift+стрелки</code>, выделение строк по номеру <code>#</code>, независимые отметки <code>☑</code> для пакетных операций, inline-ввод (<code>F2</code> / двойной клик / набор), <code>Ctrl+D</code>, <code>Del</code>, <code>Ctrl+C</code>/TSV, <code>Ctrl+Z/Y</code> с мгновенной синхронизацией инспектора.</p>
+      </div>
+      <div class="item">
+        <h3>6. Внешний вид (4 оси) <a href="compact.html#settings">Открыть →</a></h3>
+        <p>Независимые настройки в <strong>Настройки → Внешний вид</strong>: тема (Светлая / Тёмная), плотность таблиц (<code>22 / 25 / 30 / 34 px</code>), размер текста (<code>11 / 12 / 13 / 14 px</code>) и ширина инспектора (<code>380 / 430 / 520 px</code> + слайдер и перетаскивание).</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Совет для проверки:</strong> начните с <strong>АОСР № 4-ВК</strong> — нажмите <code>→ Незаполненные</code> в инспекторе, затем кликните ячейку в таблице актов, выделите диапазон и нажмите <code>Ctrl+D</code> или начните вводить текст; перейдите в <code>Ctrl+Shift+F</code> → «Все объекты» → откройте акт из «Корпус 1» и вернитесь кнопкой <code>← Назад</code> в шапке.
+    </div>
+  </div>
+</body>
+</html>

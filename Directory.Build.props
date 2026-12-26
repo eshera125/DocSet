@@ -1,0 +1,13 @@
+<Project>
+  <!-- Общие настройки сборки DocSet (Фаза 1A, UI POC). -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <NeutralLanguage>ru-RU</NeutralLanguage>
+    <Company>DocSet</Company>
+    <Product>DocSet</Product>
+    <!-- Без Microsoft Office, Word и Excel. Без платных компонентов. -->
+  </PropertyGroup>
+</Project>

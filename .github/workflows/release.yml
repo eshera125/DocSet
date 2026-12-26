@@ -1,0 +1,279 @@
+name: DocSet production release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Explicit SemVer release version (e.g. 0.1.3), matching an existing tag v<version>'
+        required: true
+        type: string
+      use_sandbox:
+        description: 'Verify installation on clean Windows (SAY-Book Sandbox) and allow publication'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docset-production-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Release regression (All x2) and package
+    runs-on: windows-latest
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Validate explicit release version and notes
+        id: release
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { $env:INPUT_VERSION.Trim() }
+          if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Expected MAJOR.MINOR.PATCH.' }
+          $tag = "v$version"
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Checkout SHA mismatch.' }
+          $tagSha = (git rev-list -n 1 $tag 2>$null | Out-String).Trim()
+          if ($tagSha -ne $env:GITHUB_SHA) { throw "Tag $tag does not point to verified commit $env:GITHUB_SHA." }
+          $notes = "scripts/release/notes-$version.md"
+          if (!(Test-Path -LiteralPath $notes -PathType Leaf)) { throw "Missing release notes: $notes" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+      - name: Install pinned Poppler pdftoppm for PDF comparison
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'
+          curl.exe -fsSL --retry 3 'https://github.com/oschwartz10612/poppler-windows/releases/download/v26.09.0-0/Release-26.09.0-0.zip' -o $zip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $zip).Hash -ne '7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0') {
+            throw 'Poppler download or SHA256 verification failed'
+          }
+          $dir = Join-Path $env:RUNNER_TEMP 'poppler'
+          Expand-Archive $zip $dir
+          $tools = @(Get-ChildItem $dir -Recurse -File -Filter pdftoppm.exe)
+          if ($tools.Count -ne 1) { throw 'Expected a single pdftoppm executable' }
+          $tools[0].DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Run mandatory Release regression with bundled runtime (All -E2ERepeat 2)
+        shell: pwsh
+        env:
+          DOCSET_RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          ./scripts/regression/run.ps1 -Mode All -E2ERepeat 2 -ReleaseVersion $env:DOCSET_RELEASE_VERSION -Output "artifacts/release-ci/$env:GITHUB_RUN_ATTEMPT/regression"
+      - name: Package tested Windows binaries
+        shell: pwsh
+        env:
+          DOCSET_RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          $root = "artifacts/release-ci/$env:GITHUB_RUN_ATTEMPT"
+          $version = $env:DOCSET_RELEASE_VERSION
+          ./scripts/release/pack.ps1 -Version $version -Notes "scripts/release/notes-$version.md" -Output "$root/package" -RegressionReport "$root/regression/run.json"
+          $publish = New-Item -ItemType Directory -Path "$root/publish"
+          $package = "$root/package/assets"
+          foreach ($file in 'DocSet-win-x64-Setup.exe', "DocSet.Desktop-$version-win-x64-full.nupkg", 'releases.win-x64.json', 'release.json', 'release-notes.md', 'SHA256SUMS.txt') {
+            Copy-Item -LiteralPath (Join-Path $package $file) -Destination $publish.FullName
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/release-ci/${{ github.run_attempt }}/regression/run.json
+            artifacts/release-ci/${{ github.run_attempt }}/regression/*.log
+            artifacts/release-ci/${{ github.run_attempt }}/regression/*.trx
+            artifacts/release-ci/${{ github.run_attempt }}/regression/ui/review.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/release-ci/${{ github.run_attempt }}/publish/
+          if-no-files-found: error
+          compression-level: 0
+
+  verify-sandbox:
+    name: Clean Windows Sandbox verification (SAY-Book)
+    if: github.event_name == 'push' || inputs.use_sandbox
+    runs-on: [self-hosted, Windows, X64, docset-release]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify preinstalled .NET SDK and interactive Sandbox session
+        shell: pwsh
+        run: |
+          $sdk = (dotnet --version).Trim()
+          if ($LASTEXITCODE -ne 0 -or !$sdk.StartsWith('10.0.', [StringComparison]::Ordinal)) {
+            throw "Expected preinstalled .NET 10.0 SDK on SAY-Book runner, got '$sdk'."
+          }
+          if (![Environment]::UserInteractive -or [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) {
+            throw 'SAY-Book runner must run interactively, not as a Windows Service.'
+          }
+          if (!(Test-Path -LiteralPath "$env:SystemRoot\System32\WindowsSandbox.exe" -PathType Leaf)) {
+            throw 'WindowsSandbox.exe is not available on this host.'
+          }
+          Write-Host "Using preinstalled .NET SDK $sdk in interactive session"
+      - name: Resolve release version
+        id: release
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { $env:INPUT_VERSION.Trim() }
+          if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Expected MAJOR.MINOR.PATCH.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Download published baseline package (cached with retries)
+        if: steps.release.outputs.version == '0.1.2' || steps.release.outputs.version == '0.1.3'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCSET_RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          $baseline = if ($env:DOCSET_RELEASE_VERSION -ceq '0.1.3') { '0.1.2' } else { '0.1.1' }
+          $expectedHash = if ($baseline -ceq '0.1.2') {
+            '05F154BEDCC0F2155FEFB9CB1D1086292DAF491AB7006DCD217C7B63657A97EC'
+          } else {
+            '6AC65512D88A030DF24442D2933B50523B855AE4B352513445C6782D670E1709'
+          }
+          $fileName = "DocSet.Desktop-$baseline-win-x64-full.nupkg"
+          $cacheDir = Join-Path $env:LOCALAPPDATA 'DocSetRunnerCache\baselines'
+          New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null
+          $cachedFile = Join-Path $cacheDir $fileName
+          $needDownload = $true
+          if (Test-Path -LiteralPath $cachedFile -PathType Leaf) {
+            if ((Get-FileHash -LiteralPath $cachedFile).Hash -ceq $expectedHash) {
+              Write-Host "Using cached baseline package: $cachedFile"
+              $needDownload = $false
+            } else {
+              Remove-Item -LiteralPath $cachedFile -Force
+            }
+          }
+          if ($needDownload) {
+            $tmpDir = Join-Path $env:RUNNER_TEMP "baseline-$baseline"
+            if (Test-Path -LiteralPath $tmpDir) { Remove-Item -LiteralPath $tmpDir -Recurse -Force }
+            New-Item -ItemType Directory -Path $tmpDir | Out-Null
+            $tmpFile = Join-Path $tmpDir $fileName
+            $downloaded = $false
+            for ($attempt = 1; $attempt -le 4; $attempt++) {
+              Write-Host "Downloading $fileName (attempt $attempt/4)..."
+              gh release download "v$baseline" --repo $env:GITHUB_REPOSITORY --pattern $fileName --dir $tmpDir --clobber
+              if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile -PathType Leaf)) {
+                $actualHash = (Get-FileHash -LiteralPath $tmpFile).Hash
+                if ($actualHash -ceq $expectedHash) {
+                  Move-Item -LiteralPath $tmpFile -Destination $cachedFile -Force
+                  $downloaded = $true
+                  break
+                }
+                Write-Warning "SHA-256 mismatch on attempt $attempt ($actualHash), retrying..."
+              } else {
+                Write-Warning "Download failed on attempt $attempt (exit $LASTEXITCODE), retrying in 10s..."
+              }
+              Start-Sleep -Seconds 10
+            }
+            if (!$downloaded) { throw "Failed to download verified $fileName after 4 attempts." }
+          }
+          "BASELINE_NUPKG=$cachedFile" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Verify installation, sequential update, bundled PDF and OCR in Windows Sandbox
+        shell: pwsh
+        env:
+          DOCSET_RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $args = @('-Output', "artifacts/release-ci/$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/install-test", '-WindowsSandbox')
+          if ($env:DOCSET_RELEASE_VERSION -ceq '0.1.2' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.3') {
+            $args += @('-Version', $env:DOCSET_RELEASE_VERSION, '-PublishedBaseline', $env:BASELINE_NUPKG)
+          }
+          ./scripts/release/test-installer.ps1 @args
+      - name: Print Sandbox diagnostic logs on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $res = "artifacts/release-ci/$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/install-test/results"
+          if (Test-Path -LiteralPath $res) {
+            Get-ChildItem -LiteralPath $res -File | ForEach-Object {
+              Write-Host "=== $($_.Name) ($($_.Length) bytes) ==="
+              Get-Content -LiteralPath $_.FullName -Tail 60 -ErrorAction SilentlyContinue
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sandbox-verification-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/release-ci/${{ github.run_id }}-${{ github.run_attempt }}/install-test/results/
+
+  publish:
+    name: Publish approved GitHub Release
+    needs: [verify, verify-sandbox]
+    if: github.event_name == 'push' || inputs.use_sandbox
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: sandbox-verification-${{ github.sha }}-${{ github.run_attempt }}
+          path: sandbox-results
+      - name: Verify Sandbox receipt, checksums and publish atomically through a draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCSET_RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+          DOCSET_RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = $env:DOCSET_RELEASE_VERSION
+          $tag = $env:DOCSET_RELEASE_TAG
+          $repo = $env:GITHUB_REPOSITORY
+          $visibility = gh api "repos/$repo" --jq .visibility
+          if ($visibility -cne 'public') { throw 'Expected a public repository.' }
+          if ($tag -cne "v$version") { throw 'Release version does not match the tag.' }
+          $sandbox = Get-Content sandbox-results/installer-test.json -Raw | ConvertFrom-Json
+          if ($sandbox.status -cne 'passed' -or $sandbox.mode -cne 'windows-sandbox' -or
+              !$sandbox.cleanWindowsVerified -or !$sandbox.ocrVerified -or
+              $sandbox.commit -cne $env:GITHUB_SHA) {
+            throw 'Windows Sandbox verification receipt does not match the release SHA or failed.'
+          }
+          $manifest = Get-Content release-assets/release.json -Raw | ConvertFrom-Json
+          if ($manifest.commit -cne $env:GITHUB_SHA -or $manifest.version -cne $version -or
+              $manifest.channel -cne 'win-x64' -or $manifest.packageId -cne 'DocSet.Desktop' -or
+              $manifest.productVersion -cne "$version+$($env:GITHUB_SHA)") {
+            throw 'Release metadata disagrees with the verified Git SHA, version, packageId, or channel.'
+          }
+          $nupkg = "DocSet.Desktop-$version-win-x64-full.nupkg"
+          $expected = @('DocSet-win-x64-Setup.exe', $nupkg, 'releases.win-x64.json', 'release.json', 'release-notes.md')
+          $checksums = Get-Content release-assets/SHA256SUMS.txt
+          foreach ($file in $expected) {
+            $hash = (Get-FileHash -LiteralPath "release-assets/$file").Hash.ToLowerInvariant()
+            if ($checksums -cnotcontains "$hash  $file") { throw "Checksum mismatch: $file" }
+          }
+          $feed = Get-Content release-assets/releases.win-x64.json -Raw | ConvertFrom-Json
+          $feedPkg = $feed.Assets | Where-Object { $_.FileName -ceq $nupkg }
+          if (!$feedPkg -or $feedPkg.SHA256 -ne (Get-FileHash -LiteralPath "release-assets/$nupkg").Hash) {
+            throw 'Velopack feed SHA-256 does not match the .nupkg archive.'
+          }
+          $notes = (Get-Content release-assets/release-notes.md -Raw).TrimEnd()
+          $bt = [char]96
+          $cleanNote = 'Проверка установки на чистой Windows (Windows Sandbox) пройдена.'
+          "$notes`n`nGit SHA: $bt$($manifest.commit)$bt`n$cleanNote`n" | Set-Content -Encoding utf8NoBOM verified-release-notes.md
+          $assets = ($expected + 'SHA256SUMS.txt') | ForEach-Object { "release-assets/$_" }
+          gh release create $tag @assets --repo $repo --verify-tag --draft --title "DocSet $version" --notes-file verified-release-notes.md
+          gh release edit $tag --repo $repo --draft=false --latest

@@ -1,0 +1,580 @@
+<Window x:Class="DocSet.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:DocSet.Desktop.Views"
+        xmlns:controls="clr-namespace:DocSet.Desktop.Controls"
+        Title="DocSet" Width="1360" Height="850" MinWidth="360" MinHeight="340"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource WindowSurface}"
+        PreviewKeyDown="OnWorkspaceKeys" SizeChanged="OnWindowSizeChanged">
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Control+Shift" Key="N" Command="{Binding CreateObjectCommand}" />
+        <KeyBinding Modifiers="Control" Key="O" Command="{Binding OpenFolderCommand}" />
+    </Window.InputBindings>
+    <Window.Resources>
+        <views:InverseBooleanConverter x:Key="InverseVisibility" />
+        <views:NavigationSelectionConverter x:Key="NavigationSelection" />
+        <Style x:Key="ObjectListLabel" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+            <Setter Property="Foreground" Value="{DynamicResource SidebarTextBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="Margin" Value="5,1" />
+            <Setter Property="MinHeight" Value="28" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SidebarActiveBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentSoftTextBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="NavGroupLabel" TargetType="TextBlock" BasedOn="{StaticResource MicroCaptionText}">
+            <Setter Property="Foreground" Value="{DynamicResource SidebarMutedBrush}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="12,10,6,3" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSidebarCompact}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="NavItem">
+            <Button Style="{StaticResource NavButton}" ToolTip="{Binding Title}" AutomationProperties.Name="{Binding Title}"
+                    AutomationProperties.AutomationId="{Binding Section}"
+                    Command="{Binding DataContext.ShowSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="{Binding Section}">
+                <Button.Tag>
+                    <MultiBinding Converter="{StaticResource NavigationSelection}">
+                        <Binding Path="DataContext.Section" RelativeSource="{RelativeSource AncestorType=Window}" />
+                        <Binding Path="Section" />
+                    </MultiBinding>
+                </Button.Tag>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource IconText}" Width="15" />
+                    <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DataContext.IsSidebarCompact, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="WorkingObjectItem">
+            <Button Style="{StaticResource ToolbarButton}" HorizontalContentAlignment="Left" AutomationProperties.AutomationId="WorkingObject"
+                    Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                    Command="{Binding Tag.OpenObjectCommand, RelativeSource={RelativeSource Self}}"
+                    CommandParameter="{Binding}" ToolTip="{Binding Folder}" AutomationProperties.Name="{Binding Name}">
+                <Button.ContextMenu>
+                    <ContextMenu Style="{StaticResource CompactContextMenu}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Переименовать…" CommandParameter="{Binding}"
+                                  Command="{Binding PlacementTarget.Tag.RenameObjectCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                        <MenuItem Header="Строительство…" CommandParameter="{Binding}"
+                                  Command="{Binding PlacementTarget.Tag.AssignConstructionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="ConstructionGroupItem">
+            <Expander Header="{Binding Name}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Margin="0,2"
+                      AutomationProperties.Name="{Binding Name}"
+                      Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                <StackPanel Margin="18,0,0,0">
+                    <ItemsControl ItemsSource="{Binding Objects}" ItemTemplate="{StaticResource WorkingObjectItem}"
+                                  Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=Expander}}" />
+                    <WrapPanel Visibility="{Binding IsConstruction, Converter={StaticResource BoolToVisibility}}">
+                        <Button Style="{StaticResource ToolbarButton}" Content="+ Рабочий объект" CommandParameter="{Binding}"
+                                Command="{Binding Tag.CreateObjectCommand, RelativeSource={RelativeSource AncestorType=Expander}}" />
+                        <Button Style="{StaticResource ToolbarButton}" Content="⋯" Width="28" Click="OnConstructionMenu"
+                                ToolTip="Действия со строительством" AutomationProperties.Name="Действия со строительством"
+                                Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=Expander}}">
+                            <Button.ContextMenu>
+                                <ContextMenu Style="{StaticResource CompactContextMenu}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="Переименовать…" CommandParameter="{Binding}"
+                                              Command="{Binding PlacementTarget.Tag.RenameConstructionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel Background="{DynamicResource AppBackgroundBrush}" LastChildFill="True">
+        <!-- ===== Компактная верхняя панель ===== -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="0,0,0,1" MinHeight="{StaticResource TopBarHeight}" Padding="6,4">
+            <DockPanel LastChildFill="True">
+                <!-- Правая группа: Меню ⋯, Сохранить, Настройки ⚙, Быстрая тема -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}" Click="OnQuickThemeToggle" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="QuickThemeToggle"
+                            AutomationProperties.Name="Переключить тему" ToolTip="Переключить светлую / тёмную тему">
+                        <TextBlock Text="&#xE793;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Click="OnOpenSettings" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="SettingsQuickButton"
+                            AutomationProperties.Name="Настройки" ToolTip="Настройки DocSet (Ctrl+,)">
+                        <TextBlock Text="&#xE713;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Button Style="{StaticResource SegmentButton}" Command="{Binding Acts.SaveCommand}" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="SaveObject"
+                            ToolTip="Сохранить изменения (Ctrl+S)" AutomationProperties.Name="Сохранить изменения"
+                            Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE74E;" Style="{StaticResource IconText}" />
+                            <TextBlock Text="Сохранить" Margin="5,0,0,0" VerticalAlignment="Center"
+                                       Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource WarningDotBrush}" Margin="5,0,0,0"
+                                     ToolTip="Есть несохранённые изменения" VerticalAlignment="Center"
+                                     Visibility="{Binding Acts.HasUnsavedChanges, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="AppMenuButton" Style="{StaticResource IconButton}" Click="OnApplicationMenu"
+                            Content="⋯" FontSize="17" Width="30"
+                            AutomationProperties.AutomationId="AppMenuButton"
+                            ToolTip="Меню приложения" AutomationProperties.Name="Меню приложения">
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="ApplicationMenu" Style="{StaticResource CompactContextMenu}"
+                                         AutomationProperties.AutomationId="ApplicationMenu"
+                                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                         Opened="OnApplicationMenuOpened">
+                                <!-- 1. Файл -->
+                                <MenuItem x:Name="MenuCategoryFile" Header="Файл" AutomationProperties.AutomationId="MenuCategoryFile">
+                                    <MenuItem x:Name="MenuFileCreateConstruction" Header="Создать строительство…"
+                                              AutomationProperties.AutomationId="MenuFileCreateConstruction"
+                                              Command="{Binding CreateConstructionCommand}" />
+                                    <MenuItem x:Name="MenuFileCreateObject" Header="Создать рабочий объект…" InputGestureText="Ctrl+Shift+N"
+                                              AutomationProperties.AutomationId="MenuFileCreateObject"
+                                              Command="{Binding CreateObjectCommand}" />
+                                    <MenuItem x:Name="MenuFileOpenFolder" Header="Открыть папку объекта…" InputGestureText="Ctrl+O"
+                                              AutomationProperties.AutomationId="MenuFileOpenFolder"
+                                              Command="{Binding OpenFolderCommand}" />
+                                    <MenuItem x:Name="MenuFileCloseObject" Header="Закрыть объект"
+                                              AutomationProperties.AutomationId="MenuFileCloseObject"
+                                              Command="{Binding CloseObjectCommand}" />
+                                    <Separator />
+                                    <MenuItem x:Name="MenuFileSave" Header="Сохранить изменения" InputGestureText="Ctrl+S"
+                                              AutomationProperties.AutomationId="MenuFileSave"
+                                              Command="{Binding Acts.SaveCommand}" IsEnabled="{Binding HasObject}" />
+                                    <MenuItem x:Name="MenuFileDrafts" Header="Черновики объекта…"
+                                              AutomationProperties.AutomationId="MenuFileDrafts"
+                                              Click="OnReviewDrafts" IsEnabled="{Binding HasObject}" />
+                                    <Separator />
+                                    <MenuItem x:Name="MenuFileChooseWorkspace" Header="Выбрать рабочую папку…"
+                                              AutomationProperties.AutomationId="MenuFileChooseWorkspace"
+                                              Click="OnChooseWorkspace" />
+                                    <MenuItem x:Name="MenuFileBackupWorkspace" Header="Создать резервную копию…"
+                                              AutomationProperties.AutomationId="MenuFileBackupWorkspace"
+                                              Click="OnBackupWorkspace" IsEnabled="{Binding IsWorkspaceReady}" />
+                                    <MenuItem x:Name="MenuFileRestoreWorkspace" Header="Восстановить резервную копию…"
+                                              AutomationProperties.AutomationId="MenuFileRestoreWorkspace"
+                                              Click="OnRestoreWorkspace" />
+                                </MenuItem>
+
+                                <!-- 2. Правка -->
+                                <MenuItem x:Name="MenuCategoryEdit" Header="Правка" AutomationProperties.AutomationId="MenuCategoryEdit">
+                                    <MenuItem x:Name="MenuEditUndo" Header="Отменить" InputGestureText="Ctrl+Z"
+                                              AutomationProperties.AutomationId="MenuEditUndo"
+                                              Command="{Binding Acts.UndoCommand}" IsEnabled="{Binding HasObject}" />
+                                    <MenuItem x:Name="MenuEditRedo" Header="Повторить" InputGestureText="Ctrl+Y"
+                                              AutomationProperties.AutomationId="MenuEditRedo"
+                                              Command="{Binding Acts.RedoCommand}" IsEnabled="{Binding HasObject}" />
+                                    <Separator />
+                                    <MenuItem x:Name="MenuEditObjectFiles" Header="Документы объекта…" InputGestureText="Ctrl+Shift+F"
+                                              AutomationProperties.AutomationId="MenuEditObjectFiles"
+                                              Click="OnObjectFiles" IsEnabled="{Binding HasObject}" />
+                                </MenuItem>
+
+                                <!-- 3. Вид -->
+                                <MenuItem x:Name="MenuCategoryView" Header="Вид" AutomationProperties.AutomationId="MenuCategoryView">
+                                    <MenuItem x:Name="MenuViewTheme" Header="Тема" AutomationProperties.AutomationId="MenuViewTheme">
+                                        <MenuItem x:Name="MenuThemeSystem" Header="Системная (как в Windows)" Tag="System"
+                                                  AutomationProperties.AutomationId="MenuThemeSystem" Click="OnTheme" IsCheckable="True" />
+                                        <MenuItem x:Name="MenuThemeLight" Header="Светлая" Tag="Light"
+                                                  AutomationProperties.AutomationId="MenuThemeLight" Click="OnTheme" IsCheckable="True" />
+                                        <MenuItem x:Name="MenuThemeDark" Header="Тёмная" Tag="Dark"
+                                                  AutomationProperties.AutomationId="MenuThemeDark" Click="OnTheme" IsCheckable="True" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="MenuViewDensity" Header="Плотность таблиц" AutomationProperties.AutomationId="MenuViewDensity">
+                                        <MenuItem x:Name="MenuDensity22" Header="Сверхплотный (22 DIP)" Tag="22"
+                                                  AutomationProperties.AutomationId="MenuDensity22" Click="OnTableRowHeight" IsCheckable="True" />
+                                        <MenuItem x:Name="MenuDensity25" Header="Компактный (25 DIP)" Tag="25"
+                                                  AutomationProperties.AutomationId="MenuDensity25" Click="OnTableRowHeight" IsCheckable="True" />
+                                        <MenuItem x:Name="MenuDensity30" Header="Комфортный (30 DIP)" Tag="30"
+                                                  AutomationProperties.AutomationId="MenuDensity30" Click="OnTableRowHeight" IsCheckable="True" />
+                                        <MenuItem x:Name="MenuDensity34" Header="Увеличенный (34 DIP)" Tag="34"
+                                                  AutomationProperties.AutomationId="MenuDensity34" Click="OnTableRowHeight" IsCheckable="True" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="MenuViewFontSize" Header="Размер текста" AutomationProperties.AutomationId="MenuViewFontSize">
+                                        <MenuItem x:Name="MenuFont11" Header="11 DIP (мелкий)" Tag="11"
+                                                  AutomationProperties.AutomationId="MenuFont11" Click="OnBaseFontSize" IsCheckable="True" />
+                                        <MenuItem x:Name="MenuFont12" Header="12 DIP (Компактный)" Tag="12"
+                                                  AutomationProperties.AutomationId="MenuFont12" Click="OnBaseFontSize" IsCheckable="True" />
+                                        <MenuItem x:Name="MenuFont13" Header="13 DIP (стандартный)" Tag="13"
+                                                  AutomationProperties.AutomationId="MenuFont13" Click="OnBaseFontSize" IsCheckable="True" />
+                                        <MenuItem x:Name="MenuFont14" Header="14 DIP (крупный)" Tag="14"
+                                                  AutomationProperties.AutomationId="MenuFont14" Click="OnBaseFontSize" IsCheckable="True" />
+                                    </MenuItem>
+                                    <Separator />
+                                    <MenuItem x:Name="MenuViewSidebar" Header="Свернуть навигацию"
+                                              AutomationProperties.AutomationId="MenuViewSidebar"
+                                              Click="OnToggleSidebarMenu" IsCheckable="True" IsEnabled="{Binding HasObject}" />
+                                    <MenuItem x:Name="MenuViewInspector" Header="Правый инспектор"
+                                              AutomationProperties.AutomationId="MenuViewInspector"
+                                              Click="OnToggleInspectorMenu" IsCheckable="True" IsEnabled="{Binding HasObject}" />
+                                    <MenuItem x:Name="MenuViewBackgroundTasks" Header="Панель фоновых задач"
+                                              AutomationProperties.AutomationId="MenuViewBackgroundTasks"
+                                              Click="OnToggleBackgroundTasksMenu" IsCheckable="True" />
+                                    <Separator />
+                                    <MenuItem x:Name="MenuViewAppearanceSettings" Header="Настроить внешний вид…"
+                                              AutomationProperties.AutomationId="MenuViewAppearanceSettings"
+                                              Click="OnAppearanceSettings" />
+                                </MenuItem>
+
+                                <!-- 4. Настройки -->
+                                <MenuItem x:Name="MenuCategorySettings" Header="Настройки" AutomationProperties.AutomationId="MenuCategorySettings">
+                                    <MenuItem x:Name="MenuSettingsOpen" Header="Все настройки…" InputGestureText="Ctrl+,"
+                                              AutomationProperties.AutomationId="MenuSettingsOpen"
+                                              Click="OnOpenSettings" />
+                                    <Separator />
+                                    <MenuItem x:Name="MenuSettingsAppearance" Header="Внешний вид…"
+                                              AutomationProperties.AutomationId="MenuSettingsAppearance"
+                                              Click="OnAppearanceSettings" />
+                                    <MenuItem x:Name="MenuSettingsAi" Header="Распознавание и ИИ" AutomationProperties.AutomationId="MenuSettingsAi">
+                                        <MenuItem x:Name="MenuSettingsAutoRecognition" Header="Режим и автоматическое распознавание…"
+                                                  AutomationProperties.AutomationId="MenuSettingsAutoRecognition"
+                                                  Click="OnAutomaticRecognitionSettings" />
+                                        <MenuItem x:Name="MenuSettingsAiAdvanced" Header="Финансы, профили и хранение ИИ…"
+                                                  AutomationProperties.AutomationId="MenuSettingsAiAdvanced"
+                                                  Click="OnAiSettings" />
+                                    </MenuItem>
+                                </MenuItem>
+
+                                <!-- 5. Инструменты -->
+                                <MenuItem x:Name="MenuCategoryTools" Header="Инструменты" AutomationProperties.AutomationId="MenuCategoryTools">
+                                    <MenuItem x:Name="MenuToolsRecognition" Header="Распознавание документов…"
+                                              AutomationProperties.AutomationId="MenuToolsRecognition"
+                                              Click="OnOpenRecognitionWorkspace" IsEnabled="{Binding HasObject}" />
+                                    <MenuItem x:Name="MenuToolsAiTesting" Header="Тестирование ИИ…"
+                                              AutomationProperties.AutomationId="MenuToolsAiTesting"
+                                              Click="OnAiTesting" />
+                                    <Separator />
+                                    <MenuItem x:Name="MenuToolsTrash" Header="Корзина…"
+                                              AutomationProperties.AutomationId="MenuToolsTrash"
+                                              Click="OnTrash" IsEnabled="{Binding IsWorkspaceReady}" />
+                                    <MenuItem x:Name="MenuToolsStorageReport" Header="Состояние хранилища…"
+                                              AutomationProperties.AutomationId="MenuToolsStorageReport"
+                                              Click="OnStorageReport" IsEnabled="{Binding HasObject}" />
+                                </MenuItem>
+
+                                <!-- 6. Справка -->
+                                <MenuItem x:Name="MenuCategoryHelp" Header="Справка" AutomationProperties.AutomationId="MenuCategoryHelp">
+                                    <MenuItem Header="Обратная связь…" InputGestureText="Ctrl+Alt+F"
+                                              AutomationProperties.AutomationId="MenuHelpFeedback" Click="OnFeedback" />
+                                    <MenuItem Header="Мои обращения…" AutomationProperties.AutomationId="MenuHelpMyFeedback" Click="OnMyFeedback" />
+                                    <Separator />
+                                    <MenuItem x:Name="MenuCheckUpdates" Header="Проверить обновления…"
+                                              AutomationProperties.AutomationId="MenuCheckUpdates" Click="OnCheckUpdates" />
+                                    <MenuItem Header="Доступ к обновлениям…"
+                                              AutomationProperties.AutomationId="MenuUpdateAccess" Click="OnUpdateAccess" />
+                                    <MenuItem x:Name="MenuHelpAbout" Header="О программе…"
+                                              AutomationProperties.AutomationId="MenuHelpAbout"
+                                              Click="OnAbout" />
+                                </MenuItem>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+
+                <!-- Левая группа: Кнопка навигации, бренд DocSet, переключатель строительства/объекта -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}" Command="{Binding ToggleSidebarCommand}" Margin="0,0,4,0"
+                            Visibility="{Binding ShowSidebarToggle, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.AutomationId="ToggleSidebarButton"
+                            ToolTip="Свернуть или развернуть разделы" AutomationProperties.Name="Свернуть или развернуть разделы">
+                        <TextBlock Text="&#xE700;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0,8,0"
+                                Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}">
+                        <Border Width="7" Height="7" CornerRadius="2" Background="{DynamicResource AccentBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                        <TextBlock Text="DocSet" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Grid VerticalAlignment="Center">
+                        <ToggleButton x:Name="ObjectPicker" Style="{StaticResource CompactToggleButton}"
+                                      HorizontalAlignment="Left" MaxWidth="360" HorizontalContentAlignment="Left"
+                                      AutomationProperties.AutomationId="ObjectPicker"
+                                      ToolTip="Сменить, создать или открыть объект" AutomationProperties.Name="Выбор объекта">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" Style="{StaticResource IconText}" FontSize="10" Margin="6,0,0,0" />
+                                <TextBlock Text="{Binding CurrentObjectName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </ToggleButton>
+                        <Popup PlacementTarget="{Binding ElementName=ObjectPicker}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+                               Opened="OnObjectMenuOpened"
+                               IsOpen="{Binding IsChecked, ElementName=ObjectPicker, Mode=TwoWay}">
+                            <Border Style="{StaticResource PopupPanel}" Width="330" Button.Click="OnObjectMenuAction"
+                                    PreviewKeyDown="OnObjectMenuKey" KeyboardNavigation.TabNavigation="Cycle">
+                                <StackPanel>
+                                    <WrapPanel Margin="0,0,0,8">
+                                        <Button x:Name="CreateFromPicker" Style="{StaticResource PrimaryButton}" Content="Создать строительство" Command="{Binding CreateConstructionCommand}" />
+                                        <Button Style="{StaticResource ToolbarButton}" Content="Открыть папку…" Command="{Binding OpenFolderCommand}" />
+                                    </WrapPanel>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="260">
+                                        <StackPanel>
+                                            <TextBlock Text="Недавние" Style="{StaticResource ObjectListLabel}" Margin="0,4,0,2" Tag="{Binding Recent.Count}" />
+                                            <ItemsControl ItemsSource="{Binding Recent}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Style="{StaticResource ToolbarButton}" HorizontalContentAlignment="Left"
+                                                                Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}" ToolTip="{Binding Folder}">
+                                                            <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="Строительства" Style="{StaticResource ObjectListLabel}" Margin="0,8,0,2" Tag="{Binding ObjectGroups.Count}" />
+                                            <ItemsControl ItemsSource="{Binding ObjectGroups}" ItemTemplate="{StaticResource ConstructionGroupItem}" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                    <WrapPanel Margin="0,6,0,0" Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
+                                        <Button Style="{StaticResource ToolbarButton}" Content="Строительство…" Command="{Binding AssignConstructionCommand}" CommandParameter="{Binding CurrentLocation}" />
+                                        <Button Style="{StaticResource ToolbarButton}" Content="Закрыть объект" Command="{Binding CloseObjectCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Центральное место глобального поиска / быстрого поиска документов -->
+                <Grid Margin="8,0" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                    <Button x:Name="GlobalSearchButton" Style="{StaticResource SegmentButton}" Click="OnObjectFiles"
+                            Background="{DynamicResource SurfaceAltBrush}" MaxWidth="360" HorizontalAlignment="Center"
+                            HorizontalContentAlignment="Stretch" Padding="8,2"
+                            AutomationProperties.AutomationId="GlobalSearchTrigger"
+                            AutomationProperties.Name="Документы объекта"
+                            ToolTip="Найти документ объекта (Ctrl+Shift+F)"
+                            Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel LastChildFill="True">
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
+                                    BorderThickness="1" CornerRadius="2" Padding="4,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}">
+                                <TextBlock Text="Ctrl+Shift+F" Style="{StaticResource MicroCaptionText}" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="11" Foreground="{DynamicResource FaintTextBrush}" Margin="0,0,6,0" />
+                                <TextBlock Text="Поиск документов объекта…" Foreground="{DynamicResource FaintTextBrush}"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== Единая нижняя строка состояния + раскрываемая панель фоновых задач ===== -->
+        <controls:ShellStatusBar x:Name="StatusBar" DockPanel.Dock="Bottom"
+                                 StatusText="{Binding ShellSaveStatusText}"
+                                 HasUnsavedChanges="{Binding Acts.HasUnsavedChanges}"
+                                 DraftStatusText="{Binding Acts.DraftStatus}"
+                                 HasRecoveryIssues="{Binding HasRecoveryIssues}"
+                                 RecoveryToolTip="{Binding RecoveryInfo}"
+                                 AppearanceSummary="{Binding AppearanceSummary}"
+                                 StartupInfo="{Binding Acts.StartupInfo}"
+                                 ActiveTaskCount="{Binding ActiveBackgroundTaskCount}"
+                                 IsTasksDrawerOpen="{Binding IsBackgroundTasksOpen, Mode=TwoWay}">
+            <StackPanel>
+                <DockPanel LastChildFill="True" Margin="0,0,0,6">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource DangerButton}" Content="Остановить" Margin="0,0,6,0"
+                                Command="{Binding CancelBackgroundTasksCommand}"
+                                Visibility="{Binding HasActiveBackgroundTasks, Converter={StaticResource BoolToVisibility}}"
+                                AutomationProperties.AutomationId="CancelBackgroundTasksButton" />
+                        <Button Style="{StaticResource SegmentButton}" Content="Распознавание…" Margin="0,0,6,0"
+                                Click="OnOpenRecognitionWorkspace"
+                                Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}"
+                                AutomationProperties.AutomationId="BackgroundTasksOpenRecognitionButton" />
+                        <Button Style="{StaticResource ToolbarButton}" Content="Очистить завершённые" Margin="0,0,6,0"
+                                Command="{Binding ClearCompletedBackgroundTasksCommand}"
+                                Visibility="{Binding HasCompletedBackgroundTasks, Converter={StaticResource BoolToVisibility}}"
+                                AutomationProperties.AutomationId="ClearCompletedBackgroundTasksButton" />
+                        <Button Style="{StaticResource ToolbarButton}" Content="Настройки…"
+                                Click="OnOpenSettings"
+                                AutomationProperties.AutomationId="BackgroundTasksOpenSettingsButton" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <controls:StatusBadge Text="Выполняется" Tone="Info" Margin="0,0,8,0"
+                                              Visibility="{Binding HasActiveBackgroundTasks, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding BackgroundTaskSummary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding BackgroundTasks}" Margin="0,0,0,4"
+                              Visibility="{Binding HasBackgroundTaskItems, Converter={StaticResource BoolToVisibility}}"
+                              AutomationProperties.AutomationId="BackgroundTasksList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource SubtleLineBrush}"
+                                    BorderThickness="1" CornerRadius="{StaticResource ControlRadius}" Padding="8,4" Margin="0,0,0,4">
+                                <DockPanel LastChildFill="True">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <TextBlock Text="{Binding TimeLabel}" Style="{StaticResource MicroCaptionText}"
+                                                   VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <Button Style="{StaticResource DangerButton}" Content="Остановить" Padding="6,1" MinHeight="20"
+                                                Command="{Binding CancelCommand}"
+                                                Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <controls:StatusBadge Text="{Binding StateLabel}" Tone="{Binding BadgeTone}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding ExecutionLabel}" Style="{StaticResource MicroCaptionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Acts.DraftStatus, StringFormat='Автосохранение черновика: {0}'}"
+                           Style="{StaticResource CaptionText}" Margin="0,2,0,0"
+                           Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding RecoveryInfo}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningBrush}"
+                           TextWrapping="Wrap" Margin="0,4,0,0"
+                           Visibility="{Binding HasRecoveryIssues, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </controls:ShellStatusBar>
+
+        <!-- ===== Сворачиваемая левая навигация ===== -->
+        <Border DockPanel.Dock="Left" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0"
+                Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Width" Value="{StaticResource SidebarExpandedWidth}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSidebarCompact}" Value="True">
+                            <Setter Property="Width" Value="{StaticResource SidebarCollapsedWidth}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,4">
+                    <TextBlock Text="ОБЪЕКТ" Style="{StaticResource NavGroupLabel}" />
+                    <ItemsControl ItemsSource="{Binding ObjectNavigation}" ItemTemplate="{StaticResource NavItem}" />
+                    <Border BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,0,0,1" Margin="10,6,10,2" />
+                    <TextBlock Text="СПРАВОЧНИКИ" Style="{StaticResource NavGroupLabel}" />
+                    <ItemsControl ItemsSource="{Binding ReferenceNavigation}" ItemTemplate="{StaticResource NavItem}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ===== Центральная рабочая область + инфраструктура правого контекстного инспектора ===== -->
+        <Grid>
+            <ScrollViewer x:Name="StartPage" VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding HasObject, Converter={StaticResource InverseVisibility}}">
+                <StackPanel MaxWidth="580" Margin="24,28" HorizontalAlignment="Center">
+                    <TextBlock Text="Объекты строительства" Style="{StaticResource HeroTitleText}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding WorkspaceRoot, StringFormat='Рабочая папка — {0}'}" Style="{StaticResource SubtitleText}"
+                               TextWrapping="Wrap" Margin="0,4,0,8" />
+                    <TextBlock Text="{Binding WorkspaceProblem}" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Foreground="{DynamicResource TextBrush}"
+                               Visibility="{Binding HasWorkspaceProblem, Converter={StaticResource BoolToVisibility}}" />
+                    <WrapPanel>
+                        <Button Style="{StaticResource PrimaryButton}" Content="Выбрать рабочую папку…" Click="OnChooseWorkspace"
+                                Visibility="{Binding HasWorkspaceProblem, Converter={StaticResource BoolToVisibility}}" Margin="0,0,8,4" />
+                        <Button Style="{StaticResource PrimaryButton}" Content="Создать строительство" Command="{Binding CreateConstructionCommand}" Margin="0,0,8,4" />
+                        <Button Style="{StaticResource SegmentButton}" Content="Создать рабочий объект" Command="{Binding CreateObjectCommand}" Margin="0,0,8,4"
+                                AutomationProperties.AutomationId="CreateWorkingObject" />
+                        <Button Style="{StaticResource SegmentButton}" Content="Открыть папку…" Command="{Binding OpenFolderCommand}" Margin="0,0,0,4"
+                                AutomationProperties.AutomationId="OpenObjectFolder" />
+                    </WrapPanel>
+                    <TextBlock Text="Недавние" Style="{StaticResource ObjectListLabel}" Margin="0,14,0,2" Tag="{Binding Recent.Count}" />
+                    <ItemsControl ItemsSource="{Binding Recent}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource SegmentButton}" HorizontalContentAlignment="Left"
+                                        AutomationProperties.AutomationId="RecentObject" AutomationProperties.Name="{Binding Display}"
+                                        Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" ToolTip="{Binding Folder}" Margin="0,0,0,4">
+                                    <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding ObjectGroups}" ItemTemplate="{StaticResource ConstructionGroupItem}" Margin="0,10,0,0" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid x:Name="WorkspaceHost" Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="WorkspaceCenterColumn" Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition x:Name="ShellInspectorColumn" Width="0" />
+                </Grid.ColumnDefinitions>
+
+                <Grid x:Name="WorkspaceViews" Grid.Column="0">
+                    <views:ObjectCardView DataContext="{Binding Card}"
+                                          Visibility="{Binding DataContext.SectionName, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsTo}, ConverterParameter=Object}" />
+                    <views:ActsView x:Name="Acts" DataContext="{Binding Acts}"
+                                    Visibility="{Binding DataContext.SectionName, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsTo}, ConverterParameter=Acts}" />
+                    <views:MaterialsView x:Name="MaterialsSection" DataContext="{Binding Materials}"
+                                         Visibility="{Binding DataContext.SectionName, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsTo}, ConverterParameter=Materials}" />
+                    <views:SchemesView x:Name="SchemesSection" DataContext="{Binding Schemes}"
+                                       Visibility="{Binding DataContext.SectionName, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsTo}, ConverterParameter=Schemes}" />
+                    <views:SectionView DataContext="{Binding Design}"
+                                       Visibility="{Binding DataContext.SectionName, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsTo}, ConverterParameter=Design}" />
+                    <views:SectionView DataContext="{Binding Normative}"
+                                       Visibility="{Binding DataContext.SectionName, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsTo}, ConverterParameter=Normative}" />
+                    <views:PeopleView DataContext="{Binding People}"
+                                      Visibility="{Binding DataContext.SectionName, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsTo}, ConverterParameter=People}" />
+                    <views:SectionView DataContext="{Binding Organizations}"
+                                       Visibility="{Binding DataContext.SectionName, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsTo}, ConverterParameter=Organizations}" />
+                </Grid>
+
+                <GridSplitter x:Name="ShellInspectorSplitter" Grid.Column="1" Style="{StaticResource InspectorSplitter}"
+                              ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                              DragCompleted="OnShellInspectorDragCompleted" Visibility="Collapsed"
+                              ToolTip="Перетащите, чтобы изменить ширину правого инспектора" />
+
+                <controls:ContextInspectorPane x:Name="ShellInspector" Grid.Column="2" Margin="0,6,8,6"
+                                               AutomationProperties.AutomationId="ShellInspectorPane"
+                                               Title="{Binding InspectorTitle}"
+                                               Subtitle="{Binding InspectorSubtitle}"
+                                               IsFullscreen="{Binding IsInspectorFullscreen}"
+                                               ToggleFullscreenCommand="{Binding ToggleInspectorFullscreenCommand}"
+                                               CloseCommand="{Binding CloseInspectorCommand}"
+                                               Visibility="Collapsed">
+                    <StackPanel>
+                        <controls:CollapsibleSection SectionTag="Обзор" Title="Сводка раздела"
+                                                     SummaryText="{Binding InspectorSectionSummary}"
+                                                     IsExpanded="True" Margin="0,0,0,6">
+                            <TextBlock Text="{Binding InspectorSectionSummary}" TextWrapping="Wrap" />
+                        </controls:CollapsibleSection>
+                        <controls:CollapsibleSection SectionTag="Вид" Title="Параметры отображения"
+                                                     SummaryText="{Binding AppearanceSummary}"
+                                                     IsExpanded="False" Margin="0,0,0,6">
+                            <StackPanel>
+                                <TextBlock Text="{Binding AppearanceSummary}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                <Button Style="{StaticResource SegmentButton}" Content="Настроить внешний вид…"
+                                        HorizontalAlignment="Left" Click="OnAppearanceSettings" />
+                            </StackPanel>
+                        </controls:CollapsibleSection>
+                    </StackPanel>
+                </controls:ContextInspectorPane>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

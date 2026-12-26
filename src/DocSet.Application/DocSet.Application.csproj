@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Логика, не зависящая от WPF: таблица актов (строки, вставка/копирование TSV, undo/redo, фильтры, сортировка),
+    редактор акта, порты хранилища и генерации, сценарий «Сформировать DOCX».
+    Зависит только от DocSet.Domain. Внешних пакетов нет.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DocSet.Application</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DocSet.Domain\DocSet.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DocSet.Application.Tests" />
+  </ItemGroup>
+
+</Project>

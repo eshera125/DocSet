@@ -1,0 +1,1 @@
+ПримерФайла meta [IsParameterQuery=true, BinaryIdentifier=ПримерФайла, Type="Binary", IsParameterQueryRequired=true]

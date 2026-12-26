@@ -1,0 +1,1 @@
+пример meta [IsParameterQuery=true, Type="Table", IsParameterQueryRequired=false]

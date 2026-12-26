@@ -1,0 +1,553 @@
+<UserControl x:Class="DocSet.Desktop.Views.ActsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
+             xmlns:views="clr-namespace:DocSet.Desktop.Views"
+             xmlns:controls="clr-namespace:DocSet.Desktop.Controls"
+             xmlns:poc="clr-namespace:DocSet.Application.Acts;assembly=DocSet.Application"
+             Background="{DynamicResource AppBackgroundBrush}"
+             TextElement.FontFamily="{StaticResource UiFont}"
+             TextElement.FontSize="{DynamicResource FontSizeBase}">
+
+    <UserControl.InputBindings>
+        <KeyBinding Modifiers="Control" Key="S" Command="{Binding SaveCommand}" />
+        <KeyBinding Key="F9" Command="{Binding GenerateCommand}" />
+    </UserControl.InputBindings>
+
+    <UserControl.Resources>
+        <!-- Редактор даты: текстовое поле + календарь во всплывающем окне. -->
+        <DataTemplate x:Key="StartDateEditTemplate" DataType="{x:Type poc:ActRow}">
+            <Grid>
+                <TextBox x:Name="Editor" Style="{StaticResource CellEditor}" Padding="4,0,22,0"
+                         Text="{Binding StartDateText, UpdateSourceTrigger=Explicit}" />
+                <ToggleButton x:Name="CalendarToggle" Style="{StaticResource CalendarToggle}" HorizontalAlignment="Right" />
+                <Popup PlacementTarget="{Binding ElementName=Editor}" Placement="Bottom" StaysOpen="False"
+                       IsOpen="{Binding IsChecked, ElementName=CalendarToggle, Mode=TwoWay}">
+                    <Calendar Tag="{Binding ElementName=Editor}" SelectedDatesChanged="OnCalendarSelectedDatesChanged"
+                              DisplayDate="{Binding StartDate, Mode=OneTime, TargetNullValue={x:Static sys:DateTime.Today}}" />
+                </Popup>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="EndDateEditTemplate" DataType="{x:Type poc:ActRow}">
+            <Grid>
+                <TextBox x:Name="Editor" Style="{StaticResource CellEditor}" Padding="4,0,22,0"
+                         Text="{Binding EndDateText, UpdateSourceTrigger=Explicit}" />
+                <ToggleButton x:Name="CalendarToggle" Style="{StaticResource CalendarToggle}" HorizontalAlignment="Right" />
+                <Popup PlacementTarget="{Binding ElementName=Editor}" Placement="Bottom" StaysOpen="False"
+                       IsOpen="{Binding IsChecked, ElementName=CalendarToggle, Mode=TwoWay}">
+                    <Calendar Tag="{Binding ElementName=Editor}" SelectedDatesChanged="OnCalendarSelectedDatesChanged"
+                              DisplayDate="{Binding EndDate, Mode=OneTime, TargetNullValue={x:Static sys:DateTime.Today}}" />
+                </Popup>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ActDateEditTemplate" DataType="{x:Type poc:ActRow}">
+            <Grid>
+                <TextBox x:Name="Editor" Style="{StaticResource CellEditor}" Padding="4,0,22,0"
+                         Text="{Binding ActDateText, UpdateSourceTrigger=Explicit}" />
+                <ToggleButton x:Name="CalendarToggle" Style="{StaticResource CalendarToggle}" HorizontalAlignment="Right" />
+                <Popup PlacementTarget="{Binding ElementName=Editor}" Placement="Bottom" StaysOpen="False"
+                       IsOpen="{Binding IsChecked, ElementName=CalendarToggle, Mode=TwoWay}">
+                    <Calendar Tag="{Binding ElementName=Editor}" SelectedDatesChanged="OnCalendarSelectedDatesChanged"
+                              DisplayDate="{Binding ActDate, Mode=OneTime, TargetNullValue={x:Static sys:DateTime.Today}}" />
+                </Popup>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Кнопка быстрого перехода по секциям АОСР в липкой ленте инспектора -->
+        <Style x:Key="OutlinePillButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Margin" Value="0,1,3,1" />
+            <Setter Property="MinHeight" Value="21" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeXSmall}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleLineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="{x:Static poc:AosrSectionSeverity.Error}">
+                    <Setter Property="Background" Value="{DynamicResource ErrorSoftBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ErrorDotBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="{x:Static poc:AosrSectionSeverity.Warning}">
+                    <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource WarningDotBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="{x:Static poc:AosrSectionSeverity.Success}">
+                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessDotBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource PageInset}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="TableColumn" Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition x:Name="EditorColumn" Width="0" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Заголовок раздела ===== -->
+        <Grid Grid.ColumnSpan="3" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="PageTitle" Text="Акты АОСР" Style="{StaticResource TitleText}"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <StackPanel x:Name="HeaderBadges" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Margin="8,0,0,0" Visibility="{Binding ErrorCount, Converter={StaticResource PositiveToVisibility}}">
+                        <controls:StatusBadge x:Name="HeaderErrorBadge" Tone="Error"
+                                              Text="{Binding ErrorCount, StringFormat='Ошибок: {0}'}" />
+                    </Border>
+                    <Border Margin="4,0,0,0" Visibility="{Binding MarkedCount, Converter={StaticResource PositiveToVisibility}}">
+                        <controls:StatusBadge x:Name="HeaderMarkedBadge" Tone="Info"
+                                              Text="{Binding MarkedCount, StringFormat='Отмечено: {0}'}" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+            <WrapPanel x:Name="HeadingActions" Grid.Column="1" VerticalAlignment="Center">
+                <Button x:Name="BatchButton" Style="{StaticResource PrimaryButton}" Content="Пакетный выпуск…"
+                        AutomationProperties.AutomationId="OpenBatchRelease" Click="OnBatchRelease" Margin="0,1,6,1" />
+                <Button x:Name="DetailsSwitch" Style="{StaticResource SegmentButton}" Content="Карточка акта" Margin="0,1"
+                        ToolTip="Показать или скрыть инспектор акта (Alt+Enter)" Click="OnDetailsSwitch" />
+            </WrapPanel>
+        </Grid>
+
+        <!-- ===== Компактная панель инструментов таблицы с меню ⋯ ===== -->
+        <controls:CompactToolbar x:Name="TableTools" Grid.Row="1" Grid.Column="0"
+                                 OverflowToolTip="Дополнительные действия с таблицей актов">
+            <controls:CompactToolbar.PrimaryContent>
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding AddRowCommand}" Content="+ Акт"
+                            FontWeight="SemiBold"
+                            ToolTip="Добавить акт (Ctrl+Enter)" AutomationProperties.Name="Добавить акт" />
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding UndoCommand}" ToolTip="{Binding UndoToolTip}" AutomationProperties.Name="Отменить">
+                        <TextBlock Text="&#xE7A7;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding RedoCommand}" ToolTip="{Binding RedoToolTip}" AutomationProperties.Name="Повторить">
+                        <TextBlock Text="&#xE7A6;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Rectangle Style="{StaticResource ToolbarSeparator}" />
+                    <TextBox x:Name="ActSearch" Style="{StaticResource SearchBox}" Width="168" Tag="Поиск по актам" Margin="2,1"
+                             Text="{Binding QuickSearch, UpdateSourceTrigger=PropertyChanged}" />
+                    <ComboBox ItemsSource="{Binding Suffixes}" SelectedItem="{Binding SuffixFilter}"
+                              Style="{StaticResource CompactComboBox}" MinWidth="68"
+                              VerticalAlignment="Center" Margin="2,1" ToolTip="Фильтр по системе" AutomationProperties.Name="Фильтр по системе" />
+                    <ComboBox x:Name="StatusFilterBox" ItemsSource="{Binding StatusFilterOptions}" SelectedItem="{Binding StatusFilter}"
+                              Style="{StaticResource CompactComboBox}" MinWidth="98"
+                              VerticalAlignment="Center" Margin="2,1" ToolTip="Фильтр по статусу"
+                              AutomationProperties.AutomationId="StatusFilterBox" AutomationProperties.Name="Фильтр по статусу" />
+                    <Button x:Name="OpenFindBarButton" Style="{StaticResource ToolbarButton}" Command="{Binding OpenFindCommand}"
+                            AutomationProperties.AutomationId="OpenFindBarButton"
+                            ToolTip="Найти в таблице (Ctrl+F) / Заменить (Ctrl+H)" Margin="2,1">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="11" Margin="0,0,4,0" />
+                            <TextBlock Text="Найти" />
+                        </StackPanel>
+                    </Button>
+                    <Grid VerticalAlignment="Center" Margin="2,1">
+                        <ToggleButton x:Name="ColumnsToggle" Style="{StaticResource CompactToggleButton}"
+                                      Background="Transparent" BorderThickness="0" Padding="7,3"
+                                      ToolTip="Показать или скрыть колонки и закрепление"
+                                      IsHitTestVisible="{Binding IsOpen, ElementName=ColumnsPopup, Converter={StaticResource Inverse}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE8A9;" Style="{StaticResource IconText}" Margin="0,0,5,0" />
+                                <TextBlock Text="Колонки" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Popup x:Name="ColumnsPopup" PlacementTarget="{Binding ElementName=ColumnsToggle}" Placement="Bottom"
+                               StaysOpen="False" AllowsTransparency="True"
+                               IsOpen="{Binding IsChecked, ElementName=ColumnsToggle, Mode=TwoWay}">
+                            <Border Style="{StaticResource PopupPanel}" MinWidth="210">
+                                <StackPanel>
+                                    <TextBlock Text="Видимые колонки" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <ItemsControl ItemsSource="{Binding ColumnOptions}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Title}" IsChecked="{Binding IsVisible}" Margin="0,2" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="Порядок и ширина — перетаскиванием заголовков" Style="{StaticResource MicroCaptionText}"
+                                               Margin="0,6,0,0" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBlock Text="Закрепить первых:" Style="{StaticResource CaptionText}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <ComboBox ItemsSource="{Binding FrozenOptions}" SelectedItem="{Binding FrozenColumnCount}" Width="52" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </WrapPanel>
+            </controls:CompactToolbar.PrimaryContent>
+            <controls:CompactToolbar.OverflowMenu>
+                <ContextMenu x:Name="TableOverflowMenu" Style="{StaticResource CompactContextMenu}"
+                             AutomationProperties.AutomationId="ActsOverflowMenu"
+                             DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                    <MenuItem Header="Найти в таблице" InputGestureText="Ctrl+F" Command="{Binding OpenFindCommand}" />
+                    <MenuItem Header="Найти и заменить" InputGestureText="Ctrl+H" Command="{Binding OpenReplaceCommand}" />
+                    <Separator />
+                    <MenuItem Header="Копировать выделенные акты…" Command="{Binding DuplicateRowsCommand}"
+                              AutomationProperties.AutomationId="CopyActsButton" />
+                    <MenuItem Header="Параметры выделенных…" Click="OnBatchParameters" />
+                    <MenuItem Header="Удалить выделенные" Command="{Binding DeleteRowsCommand}" />
+                    <MenuItem Header="Статус выделенных строк">
+                        <MenuItem Header="Черновик" Command="{Binding ApplyStatusCommand}" CommandParameter="Черновик" />
+                        <MenuItem Header="Готов" Command="{Binding ApplyStatusCommand}" CommandParameter="Готов" />
+                        <MenuItem Header="Подписан" Command="{Binding ApplyStatusCommand}" CommandParameter="Подписан" />
+                        <MenuItem Header="Отменён" Command="{Binding ApplyStatusCommand}" CommandParameter="Отменён" />
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem Header="Снять сортировку" Command="{Binding ResetSortCommand}" />
+                    <MenuItem Header="Сбросить все фильтры" Command="{Binding ClearFiltersCommand}" />
+                    <MenuItem Header="Открыть папку комплекта" Command="{Binding OpenFolderCommand}" />
+                </ContextMenu>
+            </controls:CompactToolbar.OverflowMenu>
+        </controls:CompactToolbar>
+
+        <!-- ===== Контекстные полосы над таблицей: массовые операции, поиск/замена, чипы фильтров ===== -->
+        <StackPanel x:Name="TableOverlays" Grid.Row="2" Grid.Column="0">
+            <!-- Контекстная панель массовых операций по отмеченным флажками (☑) записям -->
+            <controls:BatchActionBar x:Name="MarkedBatchBar"
+                                     AutomationProperties.AutomationId="ActsBatchActionBar"
+                                     SelectionCount="{Binding MarkedCount}"
+                                     SelectionLabel="Отмечено"
+                                     ClearSelectionCommand="{Binding ClearMarkedCommand}"
+                                     ClearSelectionText="Снять отметки">
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Style="{StaticResource PrimaryButton}" Content="Пакетный выпуск отмеченных…"
+                            Click="OnBatchReleaseMarked" Margin="0,1,4,1"
+                            AutomationProperties.AutomationId="BatchReleaseMarkedButton" />
+                    <Button Style="{StaticResource SegmentButton}" Content="Копировать отмеченные…"
+                            Command="{Binding DuplicateMarkedCommand}" Margin="0,1,4,1" />
+                    <Button Style="{StaticResource SegmentButton}" Content="Параметры отмеченных…"
+                            Click="OnBatchParametersMarked" Margin="0,1,6,1" />
+                    <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding MassStatus}"
+                              Style="{StaticResource CompactComboBox}" MinWidth="94" Margin="0,1,4,1"
+                              AutomationProperties.Name="Назначить статус отмеченным" />
+                    <Button Style="{StaticResource SegmentButton}" Content="Применить статус"
+                            Command="{Binding ApplyMarkedStatusCommand}" Margin="0,1,0,1"
+                            AutomationProperties.AutomationId="ApplyMarkedStatusButton" />
+                </WrapPanel>
+            </controls:BatchActionBar>
+
+            <!-- Немодальная панель поиска и замены поверх таблицы -->
+            <controls:InlineFindReplaceBar x:Name="InlineFindBar" ClosedByEscape="OnInlineFindClosedByEscape" />
+
+            <!-- Полоса активных фильтров (чипы с индивидуальным снятием) -->
+            <controls:ActiveFiltersBar x:Name="ActiveFiltersBar" />
+        </StackPanel>
+
+        <!-- ===== Основная рабочая таблица актов (ExcelGridController сохраняется полностью) ===== -->
+        <DataGrid x:Name="ActsGrid" Grid.Row="3" Grid.Column="0"
+                  Style="{StaticResource ActsDataGrid}"
+                  ItemsSource="{Binding RowsView}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  CanUserDeleteRows="False"
+                  CanUserReorderColumns="True"
+                  CanUserResizeColumns="True"
+                  CanUserSortColumns="True"
+                  CanUserResizeRows="False"
+                  SelectionMode="Extended"
+                  SelectionUnit="CellOrRowHeader"
+                  FrozenColumnCount="{Binding FrozenColumnCount}"
+                  EnableRowVirtualization="True"
+                  EnableColumnVirtualization="True"
+                  VirtualizingPanel.IsVirtualizing="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.ScrollUnit="Item"
+                  ScrollViewer.CanContentScroll="True"
+                  ScrollViewer.IsDeferredScrollingEnabled="False"
+                  ClipboardCopyMode="None">
+
+            <DataGrid.RowHeaderTemplate>
+                <DataTemplate>
+                    <Grid>
+                        <!-- Левая акцентная полоска: строка отмечена флажком (☑) для пакетных операций -->
+                        <Border Width="3" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}"
+                                ToolTip="Отмечено для пакетных операций"
+                                Visibility="{Binding DataContext.IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=DataGridRow}}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="14,0,4,0"
+                                   Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock Text="!" FontWeight="Bold" Foreground="{DynamicResource ErrorBrush}"
+                                   HorizontalAlignment="Left" VerticalAlignment="Center" Margin="5,0,0,0"
+                                   ToolTip="В строке есть ошибки"
+                                   Visibility="{Binding DataContext.HasErrors, RelativeSource={RelativeSource AncestorType=DataGridRow}, Converter={StaticResource BoolToVisibility}}" />
+                        <Ellipse Width="5" Height="5" Fill="{DynamicResource AccentBrush}"
+                                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,3,0,0"
+                                 ToolTip="Изменено, не сохранено"
+                                 Visibility="{Binding DataContext.IsDirty, RelativeSource={RelativeSource AncestorType=DataGridRow}, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+                </DataTemplate>
+            </DataGrid.RowHeaderTemplate>
+
+            <DataGrid.ContextMenu>
+                <ContextMenu Style="{StaticResource CompactContextMenu}">
+                    <MenuItem Header="Окончательный выпуск" InputGestureText="F9" Command="{Binding GenerateCommand}" />
+                    <MenuItem Header="Сформировать черновик" Command="{Binding GenerateDraftCommand}" />
+                    <MenuItem Header="Пакетный выпуск…" Click="OnBatchRelease" />
+                    <MenuItem Header="Обновить закреплённый состав акта…" Command="{Binding UpdateVersionsCommand}" />
+                    <Separator />
+                    <MenuItem Header="Копировать" InputGestureText="Ctrl+C" Command="{Binding CopyCommand}" />
+                    <MenuItem Header="Вырезать" InputGestureText="Ctrl+X" Command="{Binding CutCommand}" />
+                    <MenuItem Header="Вставить" InputGestureText="Ctrl+V" Command="{Binding PasteCommand}" />
+                    <MenuItem Header="Очистить" InputGestureText="Del" Command="{Binding ClearCellsCommand}" />
+                    <MenuItem Header="Заполнить вниз" InputGestureText="Ctrl+D" Command="{Binding FillDownCommand}" />
+                    <MenuItem Header="Найти и заменить…" InputGestureText="Ctrl+H" Command="{Binding OpenReplaceCommand}" />
+                    <Separator />
+                    <MenuItem Header="Добавить акт" InputGestureText="Ctrl+Enter" Command="{Binding AddRowCommand}" />
+                    <MenuItem Header="Копировать акты…" Command="{Binding DuplicateRowsCommand}" />
+                    <MenuItem Header="Удалить акты" Command="{Binding DeleteRowsCommand}" />
+                    <Separator />
+                    <MenuItem Header="Статус выделенных строк">
+                        <MenuItem Header="Черновик" Command="{Binding ApplyStatusCommand}" CommandParameter="Черновик" />
+                        <MenuItem Header="Готов" Command="{Binding ApplyStatusCommand}" CommandParameter="Готов" />
+                        <MenuItem Header="Подписан" Command="{Binding ApplyStatusCommand}" CommandParameter="Подписан" />
+                        <MenuItem Header="Отменён" Command="{Binding ApplyStatusCommand}" CommandParameter="Отменён" />
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem Header="Отменить" InputGestureText="Ctrl+Z" Command="{Binding UndoCommand}" />
+                    <MenuItem Header="Повторить" InputGestureText="Ctrl+Y" Command="{Binding RedoCommand}" />
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+
+            <DataGrid.Columns>
+                <!-- Флажок: компактный шаблон без обрезания при высоте строки 22..34 DIP. -->
+                <DataGridTemplateColumn SortMemberPath="IsSelected" Width="82" CanUserResize="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type poc:ActRow}">
+                            <CheckBox Style="{StaticResource CompactCellCheckBox}"
+                                      IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                      Focusable="False" ToolTip="Отметить для пакетных операций (Пробел)" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTextColumn SortMemberPath="FinalNumber" Width="124" Binding="{Binding FinalNumber, Mode=OneWay}" IsReadOnly="True"
+                                    ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn SortMemberPath="Suffix" Width="90" Binding="{Binding Suffix}"
+                                    ElementStyle="{StaticResource CellText}" EditingElementStyle="{StaticResource CellEditor}" />
+                <DataGridTextColumn SortMemberPath="Number" Width="92" Binding="{Binding NumberText}"
+                                    EditingElementStyle="{StaticResource CellEditorRight}">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextValidatedRight}">
+                            <Setter Property="Tag" Value="{Binding NumberError}" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+
+                <DataGridTemplateColumn SortMemberPath="ActKind" Width="82">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type poc:ActRow}">
+                            <TextBlock Text="{Binding ActKind}" Style="{StaticResource CellText}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                    <DataGridTemplateColumn.CellEditingTemplate>
+                        <DataTemplate DataType="{x:Type poc:ActRow}">
+                            <ComboBox Style="{StaticResource CellComboBox}" ItemsSource="{x:Static poc:ActRow.ActKinds}"
+                                      SelectedItem="{Binding ActKind, UpdateSourceTrigger=Explicit}"
+                                      DropDownClosed="OnEditorDropDownClosed" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellEditingTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTextColumn SortMemberPath="WorkName" Width="300" Binding="{Binding WorkName}"
+                                    EditingElementStyle="{StaticResource CellEditor}">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextValidated}">
+                            <Setter Property="Tag" Value="{Binding WorkNameError}" />
+                            <Setter Property="ToolTip" Value="{Binding WorkName}" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+
+                <DataGridTextColumn SortMemberPath="Location" Width="110" Binding="{Binding Location}"
+                                    ElementStyle="{StaticResource CellText}" EditingElementStyle="{StaticResource CellEditor}" />
+
+                <DataGridTextColumn SortMemberPath="Level" Width="96" Binding="{Binding Level}"
+                                    ElementStyle="{StaticResource CellText}" EditingElementStyle="{StaticResource CellEditor}" />
+
+                <DataGridTextColumn SortMemberPath="Unit" Width="62" Binding="{Binding Unit}"
+                                    ElementStyle="{StaticResource CellText}" EditingElementStyle="{StaticResource CellEditor}" />
+
+                <DataGridTextColumn SortMemberPath="Volume" Width="74" Binding="{Binding VolumeText}"
+                                    EditingElementStyle="{StaticResource CellEditorRight}">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextValidatedRight}">
+                            <Setter Property="Tag" Value="{Binding VolumeError}" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+
+                <DataGridTemplateColumn SortMemberPath="StartDate" Width="100" CellEditingTemplate="{StaticResource StartDateEditTemplate}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type poc:ActRow}">
+                            <TextBlock Text="{Binding StartDateText}" Tag="{Binding StartDateError}" Style="{StaticResource CellTextValidated}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTemplateColumn SortMemberPath="EndDate" Width="106" CellEditingTemplate="{StaticResource EndDateEditTemplate}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type poc:ActRow}">
+                            <TextBlock Text="{Binding EndDateText}" Tag="{Binding EndDateError}" Style="{StaticResource CellTextValidated}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTemplateColumn SortMemberPath="Status" Width="102" CellTemplate="{StaticResource StatusCellTemplate}">
+                    <DataGridTemplateColumn.CellEditingTemplate>
+                        <DataTemplate DataType="{x:Type poc:ActRow}">
+                            <ComboBox Style="{StaticResource CellComboBox}" ItemsSource="{x:Static poc:ActRow.Statuses}"
+                                      SelectedItem="{Binding Status, UpdateSourceTrigger=Explicit}"
+                                      DropDownClosed="OnEditorDropDownClosed" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellEditingTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTemplateColumn SortMemberPath="ActDate" Width="100" CellEditingTemplate="{StaticResource ActDateEditTemplate}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type poc:ActRow}">
+                            <TextBlock Text="{Binding ActDateText}" Tag="{Binding ActDateError}" Style="{StaticResource CellTextValidated}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTextColumn SortMemberPath="Axes" Width="116" Binding="{Binding Axes}"
+                                    ElementStyle="{StaticResource CellText}" EditingElementStyle="{StaticResource CellEditor}" />
+
+                <DataGridTextColumn SortMemberPath="DesignDoc" Width="190" Binding="{Binding DesignDoc, Mode=OneWay}" IsReadOnly="True">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                            <Setter Property="ToolTip" Value="{Binding DesignDoc}" />
+                            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+
+                <DataGridTextColumn SortMemberPath="Note" Width="170" Binding="{Binding Note}"
+                                    ElementStyle="{StaticResource CellText}" EditingElementStyle="{StaticResource CellEditor}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Пустое состояние таблицы -->
+        <controls:EmptyStateView x:Name="TableEmpty" Grid.Row="3" Grid.Column="0" Visibility="Collapsed" />
+
+        <!-- Разделитель ширины инспектора -->
+        <GridSplitter x:Name="EditorSplitter" Grid.Row="1" Grid.RowSpan="3" Grid.Column="1"
+                      Style="{StaticResource InspectorSplitter}"
+                      ResizeBehavior="PreviousAndNext" Visibility="Collapsed"
+                      DragCompleted="OnInspectorDragCompleted" />
+
+        <!-- ===== Единый правый контекстный инспектор АОСР (переиспользуемый ContextInspectorPane из H.3.1) ===== -->
+        <controls:ContextInspectorPane x:Name="DetailsPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="2"
+                                       AutomationProperties.AutomationId="DetailsPanel"
+                                       Title="{Binding ActEditor.Title}"
+                                       Subtitle="{Binding CurrentRow.WorkName}"
+                                       Visibility="Collapsed">
+            <controls:ContextInspectorPane.StatusContent>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <controls:StatusBadge Text="{Binding CurrentRow.Status}"
+                                          Tone="{Binding CurrentRow.Status, Converter={StaticResource ActStatusTone}}" />
+                    <controls:StatusBadge Text="{Binding ActEditor.RevisionBadge}" ShowDot="False" Tone="Neutral" Margin="4,0,0,0" />
+                </StackPanel>
+            </controls:ContextInspectorPane.StatusContent>
+            <controls:ContextInspectorPane.HeaderActions>
+                <StackPanel>
+                    <TextBlock Text="{Binding ActEditor.RegistryWarning}" Foreground="{DynamicResource WarningBrush}"
+                               FontSize="{DynamicResource FontSizeSmall}" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding ActEditor.RegistryWarning}" Margin="0,0,0,4"
+                               Visibility="{Binding ActEditor.RegistryWarning, Converter={StaticResource NotNull}, ConverterParameter=Visibility}" />
+                    <WrapPanel>
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding GenerateCommand}" Content="Окончательный выпуск"
+                                AutomationProperties.AutomationId="ReleaseFinalButton" Margin="0,1,4,1"
+                                ToolTip="Окончательный выпуск комплекта акта с проверкой готовности (F9). Изменения сначала сохраняются" />
+                        <Button Style="{StaticResource SegmentButton}" Command="{Binding GenerateDraftCommand}" Content="Черновик DOCX"
+                                AutomationProperties.AutomationId="GenerateDraftButton" Margin="0,1,4,1"
+                                ToolTip="Сформировать черновой документ из текущего рабочего состояния без официального выпуска" />
+                        <Button Style="{StaticResource ToolbarButton}" Command="{Binding OpenGeneratedCommand}" Content="Открыть DOCX" Margin="0,1,4,1" />
+                    </WrapPanel>
+                    <DockPanel Margin="0,3,0,0" LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="JumpNextMissingButton" Style="{StaticResource SegmentButton}"
+                                    Content="{Binding ActEditor.MissingButtonText}"
+                                    Visibility="{Binding ActEditor.HasMissingFields, Converter={StaticResource BoolToVisibility}}"
+                                    Click="OnJumpNextMissing" Margin="0,0,4,0"
+                                    AutomationProperties.AutomationId="JumpNextMissingButton"
+                                    ToolTip="Перейти к следующему незаполненному или проблемному пункту АОСР" />
+                            <Button x:Name="ExpandAllSectionsButton" Style="{StaticResource ToolbarButton}" Content="Раскрыть все"
+                                    Click="OnExpandAllSections" Padding="6,2" MinHeight="22"
+                                    AutomationProperties.AutomationId="ExpandAllSectionsButton" />
+                            <Button x:Name="CollapseAllSectionsButton" Style="{StaticResource ToolbarButton}" Content="Свернуть все"
+                                    Click="OnCollapseAllSections" Padding="6,2" MinHeight="22"
+                                    AutomationProperties.AutomationId="CollapseAllSectionsButton" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding GeneratedInfo}" Style="{StaticResource MicroCaptionText}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding GeneratedInfo}" />
+                    </DockPanel>
+                </StackPanel>
+            </controls:ContextInspectorPane.HeaderActions>
+            <controls:ContextInspectorPane.NavigationStrip>
+                <WrapPanel x:Name="SectionOutlineStrip" Orientation="Horizontal">
+                    <Button Style="{StaticResource OutlinePillButton}" Content="Шапка" Tag="{Binding ActEditor.HeaderSeverity}"
+                            Click="OnOutlineJump" CommandParameter="Header" AutomationProperties.AutomationId="OutlineHeader" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="Предст." Tag="{Binding ActEditor.SignatoriesSeverity}"
+                            Click="OnOutlineJump" CommandParameter="Signatories" AutomationProperties.AutomationId="OutlineSignatories" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="п. 1" Tag="{Binding ActEditor.Point1Severity}"
+                            Click="OnOutlineJump" CommandParameter="Point1" AutomationProperties.AutomationId="OutlinePoint1" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="п. 2" Tag="{Binding ActEditor.Point2Severity}"
+                            Click="OnOutlineJump" CommandParameter="Point2" AutomationProperties.AutomationId="OutlinePoint2" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="п. 3" Tag="{Binding ActEditor.Point3Severity}"
+                            Click="OnOutlineJump" CommandParameter="Point3" AutomationProperties.AutomationId="OutlinePoint3" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="п. 4" Tag="{Binding ActEditor.Point4Severity}"
+                            Click="OnOutlineJump" CommandParameter="Point4" AutomationProperties.AutomationId="OutlinePoint4" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="п. 5" Tag="{Binding ActEditor.Point5Severity}"
+                            Click="OnOutlineJump" CommandParameter="Point5" AutomationProperties.AutomationId="OutlinePoint5" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="п. 6" Tag="{Binding ActEditor.Point6Severity}"
+                            Click="OnOutlineJump" CommandParameter="Point6" AutomationProperties.AutomationId="OutlinePoint6" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="п. 7" Tag="{Binding ActEditor.Point7Severity}"
+                            Click="OnOutlineJump" CommandParameter="Point7" AutomationProperties.AutomationId="OutlinePoint7" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="Доп." Tag="{Binding ActEditor.ExtraSeverity}"
+                            Click="OnOutlineJump" CommandParameter="Extra" AutomationProperties.AutomationId="OutlineExtra" />
+                    <Button Style="{StaticResource OutlinePillButton}" Content="Проверка" Tag="{Binding ActEditor.CheckSeverity}"
+                            Click="OnOutlineJump" CommandParameter="Check" AutomationProperties.AutomationId="OutlineCheck" />
+                </WrapPanel>
+            </controls:ContextInspectorPane.NavigationStrip>
+            <views:ActEditorView x:Name="ActDetails"
+                                 DataContext="{Binding DataContext.ActEditor, RelativeSource={RelativeSource AncestorType=views:ActsView}}" />
+        </controls:ContextInspectorPane>
+
+        <!-- ===== Нижняя сводка таблицы (раздельные состояния: всего, показано, ошибки, отмечено, выделено) ===== -->
+        <StackPanel Grid.Row="4" Grid.ColumnSpan="3" Margin="2,4,2,0">
+            <TextBlock x:Name="TableSummary" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis">
+                <Run Text="Актов: " /><Run Text="{Binding TotalCount, Mode=OneWay}" />
+                <Run Text=" · Показано: " /><Run Text="{Binding VisibleCount, Mode=OneWay}" />
+                <Run Text=" · С ошибками: " /><Run Text="{Binding ErrorCount, Mode=OneWay}" Foreground="{DynamicResource ErrorBrush}" />
+                <Run Text=" · Отмечено: " /><Run Text="{Binding MarkedCount, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}" />
+                <Run Text=" · " /><Run Text="{Binding SelectionInfo, Mode=OneWay}" />
+            </TextBlock>
+            <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource TextBrush}"
+                       TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusDetails}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+    </Grid>
+</UserControl>

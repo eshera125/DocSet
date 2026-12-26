@@ -1,0 +1,216 @@
+# ============================================================
+# DocSet / Autogenerator ID
+# Git ignore rules
+# ============================================================
+
+
+# ------------------------------------------------------------
+# SECRETS / LOCAL CONFIG
+# ------------------------------------------------------------
+
+.env
+.env.*
+!.env.example
+
+*.key
+*.pem
+*.pfx
+*.p12
+
+secrets/
+credentials/
+
+# Реальные legacy-книги и примеры импорта не публикуются: в публичной
+# копии остаются только обезличенные эталоны (см. legacy/README.md).
+legacy/import-samples/
+legacy/source/
+legacy/private/
+
+
+# ------------------------------------------------------------
+# MICROSOFT OFFICE TEMPORARY FILES
+# ------------------------------------------------------------
+
+~$*.xls
+~$*.xlsx
+~$*.xlsm
+~$*.xlsb
+~$*.doc
+~$*.docx
+~$*.docm
+~$*.ppt
+~$*.pptx
+
+*.tmp
+
+
+# ------------------------------------------------------------
+# WINDOWS
+# ------------------------------------------------------------
+
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+
+$RECYCLE.BIN/
+
+
+# ------------------------------------------------------------
+# VISUAL STUDIO / .NET
+# ------------------------------------------------------------
+
+.vs/
+
+**/bin/
+**/obj/
+
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+TestResults/
+
+*.nupkg
+*.snupkg
+
+
+# ------------------------------------------------------------
+# VS CODE
+# ------------------------------------------------------------
+
+.vscode/
+
+# If later we need shared VS Code settings,
+# specific files can be explicitly included.
+
+
+# ------------------------------------------------------------
+# PYTHON
+# ------------------------------------------------------------
+
+__pycache__/
+*.py[cod]
+*$py.class
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+.venv/
+venv/
+env/
+
+.coverage
+htmlcov/
+
+
+# ------------------------------------------------------------
+# LOGS
+# ------------------------------------------------------------
+
+*.log
+
+logs/
+
+
+# ------------------------------------------------------------
+# TEMP / CACHE
+# ------------------------------------------------------------
+
+temp/
+tmp/
+cache/
+.cache/
+
+*.bak
+*.old
+*.swp
+*.swo
+
+
+# ------------------------------------------------------------
+# LOCAL GENERATED OUTPUT
+# ------------------------------------------------------------
+
+output/
+outputs/
+generated/
+artifacts/
+
+
+# ------------------------------------------------------------
+# LOCAL DATABASE / DEVELOPMENT DATA
+# ------------------------------------------------------------
+
+local-data/
+
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+
+
+# ------------------------------------------------------------
+# CLAUDE CODE - LOCAL MACHINE STATE
+# ------------------------------------------------------------
+
+.claude/settings.local.json
+
+# IMPORTANT:
+# Do NOT ignore CLAUDE.md.
+# Project instructions for Claude should be version controlled.
+
+
+# ------------------------------------------------------------
+# CODEX / LOCAL AGENT STATE
+# ------------------------------------------------------------
+
+.codex/
+
+
+# ------------------------------------------------------------
+# MACOS (just in case repository is opened elsewhere)
+# ------------------------------------------------------------
+
+.DS_Store
+.AppleDouble
+.LSOverride
+
+
+# ------------------------------------------------------------
+# CRASH / DEBUG FILES
+# ------------------------------------------------------------
+
+*.dmp
+*.dump
+crash/
+
+
+# ------------------------------------------------------------
+# INSTALLER / BUILD OUTPUT
+# ------------------------------------------------------------
+
+publish/
+dist/
+build/
+
+
+# ============================================================
+# IMPORTANT PROJECT FILES ARE INTENTIONALLY NOT IGNORED
+#
+# Do NOT globally ignore:
+# *.xlsm
+# *.xlsx
+# *.xls
+# *.docx
+# *.doc
+# *.pdf
+# *.bas
+# *.cls
+# *.frm
+#
+# Legacy sources, document templates and reference samples
+# are part of the project and may need to be version controlled.
+# ============================================================

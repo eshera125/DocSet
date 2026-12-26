@@ -1,0 +1,230 @@
+<UserControl x:Class="DocSet.Desktop.Views.RecordGridView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:DocSet.Desktop.Controls"
+             x:Name="Root"
+             TextElement.FontFamily="{StaticResource UiFont}"
+             TextElement.FontSize="{DynamicResource FontSizeBase}">
+
+    <!--
+        Общая Excel-подобная таблица справочника (РД, НТД, люди, организации, материалы, документы…).
+        Колонки строятся из схемы полей Application; поведение таблицы — ExcelGridController (ядро Фазы 1A).
+        Включает компактную панель инструментов, контекстную BatchActionBar (☑), немодальный поиск/замену и полосу фильтров.
+    -->
+    <UserControl.InputBindings>
+        <KeyBinding Modifiers="Control" Key="S" Command="{Binding SaveCommand}" />
+    </UserControl.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <controls:CompactToolbar Grid.Row="0" OverflowToolTip="Дополнительные действия с таблицей">
+            <controls:CompactToolbar.PrimaryContent>
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <WrapPanel.InputBindings>
+                        <KeyBinding Modifiers="Control" Key="Z" Command="{Binding UndoCommand}" />
+                        <KeyBinding Modifiers="Control" Key="Y" Command="{Binding RedoCommand}" />
+                    </WrapPanel.InputBindings>
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding UndoCommand}" ToolTip="{Binding UndoToolTip}" AutomationProperties.Name="Отменить">
+                        <TextBlock Text="&#xE7A7;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding RedoCommand}" ToolTip="{Binding RedoToolTip}" AutomationProperties.Name="Повторить">
+                        <TextBlock Text="&#xE7A6;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Rectangle Style="{StaticResource ToolbarSeparator}" />
+                    <Button Command="{Binding AddRowCommand}" ToolTip="Добавить строку (Ctrl+Enter)" AutomationProperties.Name="{Binding AddLabel}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowAddButton, ElementName=Root}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding CanAdd}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource IconText}" Margin="0,0,5,0" />
+                            <TextBlock Text="{Binding AddLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding DuplicateRowsCommand}" ToolTip="Дублировать выделенные строки" AutomationProperties.Name="Дублировать выделенные строки"
+                            Visibility="{Binding CanAdd, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="&#xE8C8;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding DeleteRowsCommand}" ToolTip="Удалить выделенные строки (Ctrl+Z — вернуть до сохранения)" AutomationProperties.Name="Удалить выделенные строки">
+                        <TextBlock Text="&#xE74D;" Style="{StaticResource IconText}" />
+                    </Button>
+                    <Rectangle Style="{StaticResource ToolbarSeparator}" />
+                    <ContentPresenter Content="{Binding ToolbarContent, ElementName=Root}" VerticalAlignment="Center" Margin="0,1,4,1" />
+                    <TextBox x:Name="Search" Style="{StaticResource SearchBox}" Width="168" Tag="Поиск по таблице" Margin="2,1"
+                             Text="{Binding QuickSearch, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button x:Name="OpenFindBarButton" Style="{StaticResource ToolbarButton}" Command="{Binding OpenFindCommand}"
+                            ToolTip="Найти в таблице (Ctrl+F) / Заменить (Ctrl+H)" Margin="2,1"
+                            AutomationProperties.Name="Найти в таблице">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="11" Margin="0,0,4,0" />
+                            <TextBlock Text="Найти" />
+                        </StackPanel>
+                    </Button>
+                    <Grid VerticalAlignment="Center" Margin="2,1">
+                        <ToggleButton x:Name="ColumnsToggle" Style="{StaticResource CompactToggleButton}"
+                                      Background="Transparent" BorderThickness="0" Padding="7,3"
+                                      Content="Колонки" ToolTip="Показать или скрыть колонки и закрепление"
+                                      IsHitTestVisible="{Binding IsOpen, ElementName=ColumnsPopup, Converter={StaticResource Inverse}}" />
+                        <Popup x:Name="ColumnsPopup" PlacementTarget="{Binding ElementName=ColumnsToggle}" Placement="Bottom" StaysOpen="False"
+                               IsOpen="{Binding IsChecked, ElementName=ColumnsToggle, Mode=TwoWay}" AllowsTransparency="True">
+                            <Border Style="{StaticResource PopupPanel}" MinWidth="205">
+                                <StackPanel>
+                                    <TextBlock Text="Видимые колонки" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <ItemsControl ItemsSource="{Binding ColumnOptions}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Title}" IsChecked="{Binding IsVisible}" Margin="0,2" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBlock Text="Закрепить первых:" Style="{StaticResource CaptionText}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <ComboBox ItemsSource="{Binding FrozenOptions}" SelectedItem="{Binding FrozenColumnCount}" Width="52" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </WrapPanel>
+            </controls:CompactToolbar.PrimaryContent>
+            <controls:CompactToolbar.OverflowMenu>
+                <ContextMenu Style="{StaticResource CompactContextMenu}"
+                             DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                    <MenuItem Header="Найти в таблице" InputGestureText="Ctrl+F" Command="{Binding OpenFindCommand}" />
+                    <MenuItem Header="Найти и заменить" InputGestureText="Ctrl+H" Command="{Binding OpenReplaceCommand}" />
+                    <Separator />
+                    <MenuItem Header="Копировать" InputGestureText="Ctrl+C" Command="{Binding CopyCommand}" />
+                    <MenuItem Header="Вырезать" InputGestureText="Ctrl+X" Command="{Binding CutCommand}" />
+                    <MenuItem Header="Вставить из Excel" InputGestureText="Ctrl+V" Command="{Binding PasteCommand}" />
+                    <MenuItem Header="Заполнить вниз" InputGestureText="Ctrl+D" Command="{Binding FillDownCommand}" />
+                    <MenuItem Header="Очистить ячейки" InputGestureText="Del" Command="{Binding ClearCellsCommand}" />
+                    <Separator />
+                    <MenuItem Header="Сбросить все фильтры" Command="{Binding ClearFiltersCommand}" />
+                    <MenuItem Header="Снять сортировку" Command="{Binding ResetSortCommand}" />
+                </ContextMenu>
+            </controls:CompactToolbar.OverflowMenu>
+        </controls:CompactToolbar>
+
+        <!-- Контекстные полосы над таблицей: массовые операции (☑), немодальный поиск/замена, чипы фильтров -->
+        <StackPanel Grid.Row="1">
+            <controls:BatchActionBar x:Name="RecordBatchBar"
+                                     SelectionCount="{Binding MarkedCount}"
+                                     SelectionLabel="Отмечено"
+                                     ClearSelectionCommand="{Binding ClearMarkedCommand}"
+                                     ClearSelectionText="Снять отметки">
+                <ContentPresenter Content="{Binding BatchActionsContent, ElementName=Root}" VerticalAlignment="Center" />
+            </controls:BatchActionBar>
+            <controls:InlineFindReplaceBar x:Name="InlineFindBar" ClosedByEscape="OnInlineFindClosedByEscape" />
+            <controls:ActiveFiltersBar x:Name="ActiveFiltersBar" />
+        </StackPanel>
+
+        <DataGrid x:Name="Grid" Grid.Row="2"
+                  Style="{StaticResource ActsDataGrid}"
+                  ItemsSource="{Binding RowsView}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  CanUserDeleteRows="False"
+                  CanUserReorderColumns="True"
+                  CanUserResizeColumns="True"
+                  CanUserSortColumns="True"
+                  CanUserResizeRows="False"
+                  SelectionMode="Extended"
+                  SelectionUnit="CellOrRowHeader"
+                  FrozenColumnCount="{Binding FrozenColumnCount}"
+                  EnableRowVirtualization="True"
+                  EnableColumnVirtualization="True"
+                  VirtualizingPanel.IsVirtualizing="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.ScrollUnit="Item"
+                  ScrollViewer.CanContentScroll="True"
+                  ClipboardCopyMode="None">
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsMarked}" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                            <Setter Property="ToolTip" Value="{Binding Mark}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.RowStyle>
+            <DataGrid.RowHeaderTemplate>
+                <DataTemplate>
+                    <Grid>
+                        <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=DataGridRow}}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,4,0" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock Text="!" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" HorizontalAlignment="Left"
+                                   ToolTip="{Binding DataContext.Mark, RelativeSource={RelativeSource AncestorType=DataGridRow}}"
+                                   Visibility="{Binding DataContext.IsMarked, RelativeSource={RelativeSource AncestorType=DataGridRow}, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="!" FontWeight="Bold" Foreground="{DynamicResource ErrorBrush}" HorizontalAlignment="Left" ToolTip="В строке есть ошибки"
+                                   Background="{DynamicResource HeaderBrush}"
+                                   Visibility="{Binding DataContext.HasErrors, RelativeSource={RelativeSource AncestorType=DataGridRow}, Converter={StaticResource BoolToVisibility}}" />
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip="Изменено, не сохранено"
+                                 Visibility="{Binding DataContext.IsDirty, RelativeSource={RelativeSource AncestorType=DataGridRow}, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+                </DataTemplate>
+            </DataGrid.RowHeaderTemplate>
+            <DataGrid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Добавить строку" InputGestureText="Ctrl+Enter" Command="{Binding AddRowCommand}" />
+                    <MenuItem Header="Дублировать выделенные" Command="{Binding DuplicateRowsCommand}" />
+                    <MenuItem Header="Удалить выделенные" Command="{Binding DeleteRowsCommand}" />
+                    <Separator />
+                    <MenuItem Header="Найти в таблице" InputGestureText="Ctrl+F" Command="{Binding OpenFindCommand}" />
+                    <MenuItem Header="Найти и заменить" InputGestureText="Ctrl+H" Command="{Binding OpenReplaceCommand}" />
+                    <Separator />
+                    <MenuItem Header="Копировать" InputGestureText="Ctrl+C" Command="{Binding CopyCommand}" />
+                    <MenuItem Header="Вырезать" InputGestureText="Ctrl+X" Command="{Binding CutCommand}" />
+                    <MenuItem Header="Вставить" InputGestureText="Ctrl+V" Command="{Binding PasteCommand}" />
+                    <MenuItem Header="Очистить" InputGestureText="Del" Command="{Binding ClearCellsCommand}" />
+                    <MenuItem Header="Заполнить вниз" InputGestureText="Ctrl+D" Command="{Binding FillDownCommand}" />
+                    <Separator />
+                    <MenuItem Header="Отменить" InputGestureText="Ctrl+Z" Command="{Binding UndoCommand}" />
+                    <MenuItem Header="Повторить" InputGestureText="Ctrl+Y" Command="{Binding RedoCommand}" />
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+        </DataGrid>
+
+        <TextBlock Grid.Row="2" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Padding="12" TextWrapping="Wrap">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Setter Property="Text" Value="{Binding EmptyText, ElementName=Root}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding VisibleCount}" Value="0">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <Border Grid.Row="3" Background="{DynamicResource HeaderBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,1,1"
+                CornerRadius="0,0,4,4" Padding="8,4">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="{Binding SelectionInfo}" Style="{StaticResource CaptionText}" Margin="0,0,12,0" />
+                    <TextBlock Text="{Binding VisibleCount, StringFormat='Показано: {0:N0}'}" Style="{StaticResource CaptionText}" />
+                    <TextBlock Text="{Binding TotalCount, StringFormat=' из {0:N0}'}" Style="{StaticResource CaptionText}" />
+                    <TextBlock Text="{Binding ErrorCount, StringFormat=' · Ошибок: {0:N0}'}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource ErrorBrush}"
+                               Visibility="{Binding ErrorCount, Converter={StaticResource PositiveToVisibility}}" />
+                </StackPanel>
+                <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource CaptionText}" ToolTip="{Binding StatusDetails}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

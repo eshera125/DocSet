@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Фаза 1B: консольный прогон POC генерации АОСР из Golden Case без Microsoft Word.
+    Пишет результаты только в artifacts\phase-1b (папка не отслеживается git).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DocSet.DocxPoc</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DocSet.Documents\DocSet.Documents.csproj" />
+  </ItemGroup>
+
+</Project>
