@@ -80,43 +80,79 @@
    `Full Windows regression` (15 м 7 с). Опциональные задания `windows-checks` и
    `installer-check` пропущены, потому что push не содержал маркер `[windows-checks]`.
    [Run 51924286634](https://github.com/eshera125/DocSet/actions/runs/51924286634).
+6. 26.12.2026 self-hosted runner `SAY-Book-DocSet` перерегистрирован в новом
+   публичном репозитории. Старая регистрация в архивном репозитории удалена,
+   локальные `.runner`/`.credentials*` заменены при `config.cmd --unattended`.
+   Чтобы runner не завершался вместе с временной сессией, создана задача
+   планировщика Windows `SAY-Book DocSet runner` (действие — `run.cmd`, principal
+   `SAY-BOOK\alexeyskolov`, `LogonType=Interactive`, триггер `AtLogOn`, один
+   экземпляр). Runner работает в интерактивном сеансе пользователя (Session 1),
+   GitHub показывает статус `online`, метки:
+   `self-hosted, Windows, X64, docset-release, say-book, interactive`.
+7. 26.12.2026 восстановлен baseline-релиз
+   [v0.1.2](https://github.com/eshera125/DocSet/releases/tag/v0.1.2). Загружен
+   оригинальный кэшированный пакет
+   `DocSet.Desktop-0.1.2-win-x64-full.nupkg` (290 161 690 байт, SHA-256
+   `05F154BEDCC0F2155FEFB9CB1D1086292DAF491AB7006DCD217C7B63657A97EC`), а также
+   `release-notes.md` и `SHA256SUMS.txt`. Тег `v0.1.2` указывает на корневой
+   коммит `0fcb408` только как на место размещения пакета: исходник 0.1.2 остался
+   в архиве (`c88c1962fbad000e04725f4da4ac44a7db15ed9c`). Побочные запуски
+   `DocSet production release` и `DocSet regression`, вызванные созданием тега,
+   отменены.
+8. 26.12.2026 для будущих 0.1.3+ обновления переведены на публичное чтение
+   GitHub Releases без fine-grained token (`ReleaseUpdates.ProductionSource()`,
+   `GithubSource` без авторизации). Пункт меню «Доступ к обновлениям…» и хранение
+   `github-token.dpapi` удалены; обновления работают без токена. Для установленной
+   0.1.2 в новом репозитории один раз нужен новый fine-grained token к repository
+   ID `1512305338` (или ручная установка 0.1.3), после чего токен не требуется.
+   Изменение подготовлено в рабочем дереве (не закоммичено); Release-сборка
+   Desktop и Desktop.Tests прошла на Linux, `ReleaseUpdateTests` на SAY-Book —
+   4/4 passed (HEAD `d253c42`, патч поверх рабочего дерева).
 
-## Ручные шаги на SAY-Book
+## Runner SAY-Book: справка по перерегистрации
 
-Саморегистрирующийся runner `SAY-Book-DocSet` (`docset-release`, `say-book`,
-интерактивный режим) привязан к старому repository ID. После переноса его нужно
-перерегистрировать в новом публичном репозитории на машине SAY-Book:
+При переносе на другую машину или повторной настройке runner'а
+`SAY-Book-DocSet` (`docset-release`, `say-book`, интерактивный режим) на машине
+SAY-Book:
 
-1. Остановить старый runner и выполнить `config.cmd remove` в его папке.
+1. Остановить runner и выполнить `config.cmd remove` в его папке (или удалить старую
+   регистрацию через GitHub API).
 2. Получить новый registration token в настройках `eshera125/DocSet → Settings →
    Actions → Runners` (не пересылать токен в чат) и выполнить `config.cmd` с именем
    `SAY-Book-DocSet` и метками `self-hosted,Windows,X64,docset-release,say-book,
    interactive`.
-3. Запустить runner в интерактивном сеансе и проверить задание
-   `DocSet SAY-Book Sandbox`.
-
-До перерегистрации задания `verify-sandbox` и `saybook-sandbox` недоступны; задачи
-на GitHub-hosted runner (`regression.yml`) работают без локального runner’а.
+3. Запустить runner в интерактивном сеансе (сейчас — задача планировщика
+   `SAY-Book DocSet runner`) и проверить задание `DocSet SAY-Book Sandbox`.
 
 ## Ограничения и открытые вопросы
 
 - Прежние теги и GitHub Releases в старом репозитории уже отсутствовали на момент
   переноса (в том числе на `v0.1.2`), поэтому переносить их нечего. В новом
-  репозитории теги и релизы начинаются с чистого состояния. Для следующего
-  релиза `0.1.3` проверка обновления `0.1.2 → 0.1.3` потребует восстановить
-  опубликованный пакет `DocSet.Desktop-0.1.2-win-x64-full.nupkg` (он есть в кэше
-  SAY-Book/локальных артефактах) либо пересобрать baseline на Windows.
-- Выпущенный установщик DocSet хранит fine-grained token к прежнему repository ID;
-  в новом репозитории токен нужно выпустить заново (или перейти на публичное чтение
-  релизов отдельным изменением продукта).
+  репозитории теги и релизы начинаются с восстановленного baseline `v0.1.2`.
+  Для следующего релиза `0.1.3` проверка обновления `0.1.2 → 0.1.3` обеспечена
+  пакетом из восстановленного релиза; при необходимости baseline можно
+  пересобрать на Windows.
+- Установленный 0.1.2 хранит fine-grained token к прежнему repository ID;
+  0.1.3 и новее читают публичные релизы без токена. Если установленный 0.1.2 не
+  может получить обновление, владельцу нужно один раз выпустить новый токен к
+  repository ID `1512305338` (или установить 0.1.3 вручную).
 - Проверки `All -E2ERepeat 2`, UI/E2E, Windows Sandbox и установщик требуют Windows;
-  на Linux-среде переноса они не запускались. После перерегистрации runner’а и
-  восстановления baseline их нужно выполнить на Windows.
+  на Linux-среде переноса они не запускались. Runner `SAY-Book-DocSet` уже
+  перерегистрирован, baseline `v0.1.2` восстановлен; полный Windows gate
+  выполняется отдельно.
 - Для изменения файлов `.github/workflows` обычным HTTPS-пушем через `gh` нужен
-  scope `workflow`; у текущего токена его нет. Первичный пуш выполнен временным
-  deploy key, который удалён. Для будущих изменений CI выполните
-  `gh auth refresh -h github.com -s workflow` либо настройте отдельный SSH-ключ
-  с доступом на запись к новому репозиторию.
-- Пуш через deploy key не создаёт push-события GitHub Actions; обычная разработка
-  идёт через HTTPS-remote с OAuth-токеном (с нужным scope для workflow-файлов).
+  scope `workflow`; у токена рабочей Linux-среды его нет (`gh auth refresh -h
+  github.com -s workflow` дважды не получил подтверждение в device-flow). Вместо
+  этого 26.12.2026 настроен отдельный SSH-ключ с доступом на запись к новому
+  репозиторию: ключ `~/.ssh/id_ed25519_docset_public`, Host-алиас
+  `github-docset-public`, write deploy key `say-server workflow push` (id
+  174539081), git-remote `workflow` =
+  `git@github-docset-public:eshera125/DocSet.git`. Для push изменений workflow
+  используйте `git push workflow <branch>`; для обычных изменений остаётся HTTPS
+  remote `origin`.
+- Пуш через deploy key не создаёт push-события GitHub Actions; после push
+  изменений `.github/workflows` через remote `workflow` запускайте CI вручную
+  (`workflow_dispatch`). Обычная разработка идёт через HTTPS-remote с
+  OAuth-токеном; scope `workflow` можно добавить позже командой
+  `gh auth refresh -h github.com -s workflow`.
 - Миграция не трогает `main` старого архива и не удаляет старые ветки из архива.

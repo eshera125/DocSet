@@ -287,8 +287,6 @@
                                     <Separator />
                                     <MenuItem x:Name="MenuCheckUpdates" Header="Проверить обновления…"
                                               AutomationProperties.AutomationId="MenuCheckUpdates" Click="OnCheckUpdates" />
-                                    <MenuItem Header="Доступ к обновлениям…"
-                                              AutomationProperties.AutomationId="MenuUpdateAccess" Click="OnUpdateAccess" />
                                     <MenuItem x:Name="MenuHelpAbout" Header="О программе…"
                                               AutomationProperties.AutomationId="MenuHelpAbout"
                                               Click="OnAbout" />

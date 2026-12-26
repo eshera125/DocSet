@@ -1,7 +1,7 @@
 using System.IO;
-using System.Text;
 using DocSet.Desktop.Updates;
 using DocSet.Desktop.ViewModels;
+using Velopack.Locators;
 using Xunit;
 
 namespace DocSet.Desktop.Tests;
@@ -9,21 +9,24 @@ namespace DocSet.Desktop.Tests;
 public sealed class ReleaseUpdateTests
 {
     [Fact]
-    public void Private_token_round_trips_through_current_user_dpapi_and_can_be_removed()
+    public void Production_updates_open_public_github_source_without_a_token()
     {
-        using var directory = new TestDirectory();
-        string path = Path.Combine(directory.Root, "updates", "token.dpapi");
-        const string testToken = "github_pat_synthetic_fixture";
-        var store = new ReleaseUpdates(path);
+        var locator = new TestVelopackLocator(ReleaseUpdates.ProductionId, "0.1.3", Path.GetTempPath());
+        var manager = new ReleaseUpdates().OpenManager(locator);
 
-        Assert.False(store.HasToken);
-        Assert.Throws<ArgumentException>(() => store.SaveToken("ghp_wrong_type"));
-        store.SaveToken(testToken);
-        Assert.True(store.HasToken);
-        Assert.DoesNotContain(testToken, Encoding.UTF8.GetString(File.ReadAllBytes(path)));
-        Assert.Equal(testToken, new ReleaseUpdates(path).ReadToken());
-        store.RemoveToken();
-        Assert.False(store.HasToken);
+        Assert.NotNull(manager);
+        Assert.Equal(ReleaseUpdates.ProductionId, manager!.AppId);
+        Assert.True(manager.IsInstalled);
+        var source = ReleaseUpdates.ProductionSource();
+        Assert.Equal(new Uri(ReleaseUpdates.Repository), source.RepoUri);
+        Assert.False(source.Prerelease);
+    }
+
+    [Fact]
+    public void Non_production_app_has_no_update_manager()
+    {
+        var locator = new TestVelopackLocator("Other.App", "0.1.3", Path.GetTempPath());
+        Assert.Null(new ReleaseUpdates().OpenManager(locator));
     }
 
     [Fact]
@@ -70,12 +73,5 @@ public sealed class ReleaseUpdateTests
             if (dep is System.Windows.Controls.TextBlock tb) yield return tb;
             foreach (var nested in FindTextBlocks(dep)) yield return nested;
         }
-    }
-
-    private sealed class TestDirectory : IDisposable
-    {
-        private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("docset-release-test-");
-        public string Root => _directory.FullName;
-        public void Dispose() => _directory.Delete(recursive: true);
     }
 }

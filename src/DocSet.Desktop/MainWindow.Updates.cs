@@ -33,10 +33,7 @@ public partial class MainWindow
             if (manager is null)
             {
                 if (interactive)
-                    UpdateMessage($"Установленная версия: {ReleaseUpdates.BuildVersion}\n\n" +
-                        (new UpdateManager(ReleaseUpdates.Repository).AppId == ReleaseUpdates.ProductionId
-                            ? "Добавьте токен в меню «Справка → Доступ к обновлениям»."
-                            : "Обновления доступны для DocSet, установленного из Setup.exe."));
+                    UpdateMessage($"Установленная версия: {ReleaseUpdates.BuildVersion}\n\nОбновления доступны для DocSet, установленного из Setup.exe.");
                 return;
             }
 
@@ -89,7 +86,7 @@ public partial class MainWindow
                 MenuCheckUpdates.Header = "Проверить обновления…";
                 if (interactive)
                     UpdateMessage($"Установленная версия: {ReleaseUpdates.BuildVersion}\n\n" +
-                        "Обновление недоступно. Проверьте сеть и доступ токена к приватному репозиторию, затем повторите проверку.");
+                        "Обновление недоступно. Проверьте подключение к интернету и повторите проверку.");
             }
         }
         finally { _updateBusy = false; }
@@ -133,59 +130,6 @@ public partial class MainWindow
     }
 
     private async void OnCheckUpdates(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync(interactive: true);
-
-    private void OnUpdateAccess(object sender, RoutedEventArgs e)
-    {
-        if (ReleaseUpdates.IsTestInstallation)
-        {
-            UpdateMessage("Тестовый канал использует локальный источник обновлений.");
-            return;
-        }
-        if (_updateBusy)
-        {
-            UpdateMessage("Дождитесь завершения проверки или загрузки обновления.");
-            return;
-        }
-        var panel = new StackPanel { Margin = new Thickness(16) };
-        panel.Children.Add(new TextBlock
-        {
-            Text = $"Целевой репозиторий: eshera125/DocSet\nFine-grained token: Contents → Read-only.\n" +
-                (_releaseUpdates.HasToken ? "Токен сохранён для этого пользователя Windows." : "Токен отсутствует."),
-            Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap
-        });
-        var token = new PasswordBox();
-        AutomationProperties.SetName(token, "Fine-grained token GitHub");
-        panel.Children.Add(token);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var remove = new Button { Content = "Удалить токен", IsEnabled = _releaseUpdates.HasToken, Margin = new Thickness(0, 8, 8, 0) };
-        var save = new Button { Content = "Сохранить", IsDefault = true, Margin = new Thickness(0, 8, 0, 0) };
-        buttons.Children.Add(remove);
-        buttons.Children.Add(save);
-        panel.Children.Add(buttons);
-        var dialog = new Window
-        {
-            Title = "Доступ к обновлениям DocSet", Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Width = 485, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Content = panel
-        };
-        save.Click += (_, _) => ChangeToken(() => _releaseUpdates.SaveToken(token.Password));
-        remove.Click += (_, _) => ChangeToken(_releaseUpdates.RemoveToken);
-        dialog.ShowDialog();
-
-        void ChangeToken(Action action)
-        {
-            try
-            {
-                action();
-                token.Clear();
-                MenuCheckUpdates.Header = "Проверить обновления…";
-                dialog.Close();
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException)
-            {
-                MessageBox.Show(dialog, "Не удалось изменить токен. Проверьте формат fine-grained token и доступ к профилю Windows.", "DocSet");
-            }
-        }
-    }
 
     private void UpdateMessage(string message) => MessageBox.Show(this, message, "Обновление DocSet");
 }

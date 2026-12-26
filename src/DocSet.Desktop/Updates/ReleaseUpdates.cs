@@ -2,76 +2,42 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
 using Velopack;
+using Velopack.Locators;
 using Velopack.Sources;
 
 namespace DocSet.Desktop.Updates;
 
-internal sealed class ReleaseUpdates(string? credentialPath = null)
+internal sealed class ReleaseUpdates
 {
     internal const string Repository = "https://github.com/eshera125/DocSet";
     internal const string ProductionId = "DocSet.Desktop";
     internal const string TestId = "DocSet.Desktop.UpdateTest";
-    internal static bool IsTestInstallation => Velopack.Locators.VelopackLocator.IsCurrentSet &&
-        Velopack.Locators.VelopackLocator.Current.AppId == TestId;
+    internal static bool IsTestInstallation => VelopackLocator.IsCurrentSet &&
+        VelopackLocator.Current.AppId == TestId;
     internal static string TestDataRoot => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DocSet.UpdateTest");
     internal static string TestSettingsPath => Path.Combine(TestDataRoot, "ui-settings.json");
-    private static readonly byte[] Entropy = "DocSet GitHub Releases"u8.ToArray();
-    private readonly string _credentialPath = credentialPath ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DocSet", "Updates", "github-token.dpapi");
-
-    internal bool HasToken => File.Exists(_credentialPath);
     internal static string BuildVersion => typeof(ReleaseUpdates).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
-    internal UpdateManager? OpenManager()
+    internal UpdateManager? OpenManager(IVelopackLocator? locator = null)
     {
-        var local = new UpdateManager(Repository);
+        var local = new UpdateManager(Repository, locator: locator);
         if (local.AppId == TestId)
         {
             string? feed = Environment.GetEnvironmentVariable("DOCSET_TEST_UPDATE_FEED");
             if (!Directory.Exists(feed))
                 throw new IOException("Тестовый источник обновлений недоступен.");
-            return new UpdateManager(new SimpleFileSource(new DirectoryInfo(feed!)));
+            return new UpdateManager(new SimpleFileSource(new DirectoryInfo(feed!)), locator: locator);
         }
-        if (local.AppId != ProductionId || !HasToken)
+        if (local.AppId != ProductionId)
             return null;
-        return new UpdateManager(new GithubSource(Repository, ReadToken(), prerelease: false));
+        return new UpdateManager(ProductionSource(), locator: locator);
     }
 
-    internal void SaveToken(string token)
-    {
-        token = token.Trim();
-        if (!token.StartsWith("github_pat_", StringComparison.Ordinal) ||
-            token.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
-            throw new ArgumentException("Введите fine-grained token GitHub.");
-        byte[] plain = Encoding.UTF8.GetBytes(token);
-        try
-        {
-            byte[] encrypted = WindowsUserProtection.Protect(plain, Entropy, decrypt: false);
-            Directory.CreateDirectory(Path.GetDirectoryName(_credentialPath)!);
-            string temporary = _credentialPath + "." + Guid.NewGuid().ToString("N");
-            try
-            {
-                File.WriteAllBytes(temporary, encrypted);
-                File.Move(temporary, _credentialPath, overwrite: true);
-            }
-            finally { File.Delete(temporary); }
-        }
-        finally { CryptographicOperations.ZeroMemory(plain); }
-    }
-
-    internal void RemoveToken() => File.Delete(_credentialPath);
-
-    internal string ReadToken()
-    {
-        byte[] plain = WindowsUserProtection.Protect(File.ReadAllBytes(_credentialPath), Entropy, decrypt: true);
-        try { return Encoding.UTF8.GetString(plain); }
-        finally { CryptographicOperations.ZeroMemory(plain); }
-    }
+    internal static GithubSource ProductionSource() =>
+        new(Repository, accessToken: string.Empty, prerelease: false);
 
     internal static void ApplyAfterExit(UpdateManager manager, VelopackAsset asset)
     {
