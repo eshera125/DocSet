@@ -361,9 +361,6 @@ internal sealed partial class AcceptanceCases
 
     private static void CheckUpdate((Process Process, AutomationElement Main) app)
     {
-        var menu = Find(app.Main, "AppMenuButton");
-        Focus(app.Main, menu);
-        Invoke(menu);
         var help = InProcessById(app.Process, "MenuCategoryHelp", ControlType.MenuItem);
         ((ExpandCollapsePattern)help.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
         Invoke(InProcessById(app.Process, "MenuCheckUpdates", ControlType.MenuItem));

@@ -488,9 +488,6 @@ internal sealed partial class AcceptanceCases
 
     private static void OpenAiMenu(Process process, AutomationElement main, string automationId)
     {
-        var appMenu = Find(main, "AppMenuButton", enabled: true, pattern: InvokePattern.Pattern);
-        Focus(main, appMenu);
-        Invoke(appMenu);
         foreach (var id in new[] { "MenuCategorySettings", "MenuSettingsAi" })
         {
             var item = InProcessById(process, id, ControlType.MenuItem);
