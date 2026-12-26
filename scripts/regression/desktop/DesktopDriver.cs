@@ -29,9 +29,11 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
         string bundledLibreOffice = Path.Combine(runtime, "libreoffice", "program", "soffice.com");
         return LaunchExecutable(Environment.ProcessPath!, ["--foundation-f3-fixture", artifacts, .. arguments], start =>
         {
-            if (string.IsNullOrWhiteSpace(start.Environment["DOCSET_PDF_PYTHON"]) && File.Exists(bundledPython))
+            if ((!start.Environment.TryGetValue("DOCSET_PDF_PYTHON", out string? configuredPython) ||
+                 string.IsNullOrWhiteSpace(configuredPython)) && File.Exists(bundledPython))
                 start.Environment["DOCSET_PDF_PYTHON"] = bundledPython;
-            if (string.IsNullOrWhiteSpace(start.Environment["DOCSET_LIBREOFFICE"]) && File.Exists(bundledLibreOffice))
+            if ((!start.Environment.TryGetValue("DOCSET_LIBREOFFICE", out string? configuredLibreOffice) ||
+                 string.IsNullOrWhiteSpace(configuredLibreOffice)) && File.Exists(bundledLibreOffice))
                 start.Environment["DOCSET_LIBREOFFICE"] = bundledLibreOffice;
         });
     }

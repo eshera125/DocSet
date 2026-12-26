@@ -572,12 +572,39 @@ internal sealed partial class AcceptanceCases
     private void AttachFromDialog(Process process, AutomationElement main, string buttonAutomationId,
         IReadOnlyList<string> paths, Action? afterPicker = null)
     {
-        Invoke(main, buttonAutomationId);
-        PickFiles(process, "Прикрепить документы материала", paths);
-        afterPicker?.Invoke();
+        string? marker = CreatePickerMarker(paths);
+        try
+        {
+            Invoke(main, buttonAutomationId);
+            PickFiles(process, "Прикрепить документы материала", paths, marker);
+            afterPicker?.Invoke();
+        }
+        finally
+        {
+            if (marker is not null)
+            {
+                try { File.Delete(marker); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
     }
 
-    private static void PickFiles(Process process, string pickerTitle, IReadOnlyList<string> paths)
+    private static string? CreatePickerMarker(IReadOnlyList<string> paths)
+    {
+        if (paths.Count <= 1 ||
+            string.Join(" ", paths.Select(path => "\"" + path + "\"")).Length <= 240)
+            return null;
+        string? directory = Path.GetDirectoryName(Path.GetFullPath(paths[0]));
+        if (string.IsNullOrEmpty(directory) ||
+            !paths.All(path => string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), directory, StringComparison.OrdinalIgnoreCase)))
+            return null;
+        string marker = Path.Combine(directory, $"docset-picker-{Guid.NewGuid():N}{Path.GetExtension(paths[0])}");
+        File.Copy(paths[0], marker);
+        return marker;
+    }
+
+    private static void PickFiles(Process process, string pickerTitle, IReadOnlyList<string> paths, string? marker = null)
     {
         var picker = Window(process, pickerTitle, native: true);
         AutomationElement FindField() => Wait("attachment filename field", () => picker.FindAll(TreeScope.Descendants,
@@ -593,9 +620,14 @@ internal sealed partial class AcceptanceCases
             {
                 string firstName = Path.GetFileName(paths[0]);
                 string firstStem = Path.GetFileNameWithoutExtension(firstName);
+                string? markerName = marker is null ? null : Path.GetFileName(marker);
+                string? markerStem = marker is null ? null : Path.GetFileNameWithoutExtension(marker);
                 bool InDirectory() =>
-                    Locate(picker, firstName, byName: true, pattern: SelectionItemPattern.Pattern) is not null ||
-                    Locate(picker, firstStem, byName: true, pattern: SelectionItemPattern.Pattern) is not null;
+                    (Locate(picker, firstName, byName: true, pattern: SelectionItemPattern.Pattern) is not null ||
+                     Locate(picker, firstStem, byName: true, pattern: SelectionItemPattern.Pattern) is not null) &&
+                    (markerName is null ||
+                     Locate(picker, markerName, byName: true, pattern: SelectionItemPattern.Pattern) is not null ||
+                     Locate(picker, markerStem!, byName: true, pattern: SelectionItemPattern.Pattern) is not null);
                 if (!InDirectory())
                 {
                     SubmitFileDialogValue(picker, FindField(), directory);
