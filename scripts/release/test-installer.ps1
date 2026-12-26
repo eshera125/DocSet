@@ -177,10 +177,42 @@ if (!$useSandbox) {
     return
 }
 
+$vcRedistDir = Join-Path $env:LOCALAPPDATA 'DocSetRunnerCache\prereqs'
+New-Item -ItemType Directory -Path $vcRedistDir -Force | Out-Null
+$vcRedistCache = Join-Path $vcRedistDir 'vc_redist.x64.exe'
+if (!(Test-Path -LiteralPath $vcRedistCache -PathType Leaf) -or (Get-Item -LiteralPath $vcRedistCache).Length -lt 10MB) {
+    $vcTmp = "$vcRedistCache.tmp"
+    $downloaded = $false
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            Write-Host "Caching vc_redist.x64.exe on host (attempt $attempt/3)..."
+            Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile $vcTmp -TimeoutSec 120
+            if ((Test-Path -LiteralPath $vcTmp -PathType Leaf) -and (Get-Item -LiteralPath $vcTmp).Length -ge 10MB) {
+                Move-Item -LiteralPath $vcTmp -Destination $vcRedistCache -Force
+                $downloaded = $true
+                break
+            }
+        } catch {
+            Write-Warning "Failed to download vc_redist.x64.exe (attempt $attempt/3): $($_.Exception.Message)"
+        }
+        Start-Sleep -Seconds 5
+    }
+    if (!$downloaded) { throw 'Failed to cache vc_redist.x64.exe on host before launching Windows Sandbox.' }
+}
+Copy-Item -LiteralPath $vcRedistCache -Destination (Join-Path $inputDir 'vc_redist.x64.exe') -Force
+
 $guest = @'
 $ErrorActionPreference = 'Stop'
 $status = 'failed'
 try {
+    $vc = 'C:\DocSetInput\vc_redist.x64.exe'
+    if (Test-Path -LiteralPath $vc -PathType Leaf) {
+        $vcProc = Start-Process -FilePath $vc -ArgumentList @('/install', '/quiet', '/norestart') -Wait -PassThru
+        if ($vcProc.ExitCode -notin 0, 1638, 3010) {
+            throw "vc_redist.x64.exe exited with code $($vcProc.ExitCode)"
+        }
+        "vc_redist.x64.exe exit code: $($vcProc.ExitCode)" | Out-File -Encoding utf8 'C:\DocSetResults\vcredist.log'
+    }
     $driver = 'C:\DocSetInput\driver\DocSet.Desktop.Acceptance.exe'
     $local = 'C:\DocSetCycle'
     New-Item -ItemType Directory -Path $local | Out-Null
