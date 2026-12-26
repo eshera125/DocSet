@@ -22,10 +22,21 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
         _job.Add(process);
     }
 
-    public Process LaunchFixture(params string[] arguments) =>
-        LaunchExecutable(Environment.ProcessPath!, ["--foundation-f3-fixture", artifacts, .. arguments]);
+    public Process LaunchFixture(params string[] arguments)
+    {
+        string runtime = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(executable))!, "Runtime");
+        string bundledPython = Path.Combine(runtime, "python", "python.exe");
+        string bundledLibreOffice = Path.Combine(runtime, "libreoffice", "program", "soffice.com");
+        return LaunchExecutable(Environment.ProcessPath!, ["--foundation-f3-fixture", artifacts, .. arguments], start =>
+        {
+            if (string.IsNullOrWhiteSpace(start.Environment["DOCSET_PDF_PYTHON"]) && File.Exists(bundledPython))
+                start.Environment["DOCSET_PDF_PYTHON"] = bundledPython;
+            if (string.IsNullOrWhiteSpace(start.Environment["DOCSET_LIBREOFFICE"]) && File.Exists(bundledLibreOffice))
+                start.Environment["DOCSET_LIBREOFFICE"] = bundledLibreOffice;
+        });
+    }
 
-    private Process LaunchExecutable(string application, string[] arguments)
+    private Process LaunchExecutable(string application, string[] arguments, Action<ProcessStartInfo>? configure = null)
     {
         var start = new ProcessStartInfo(application) { UseShellExecute = false };
         if (installedTestProfile)
@@ -41,6 +52,7 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
             start.Environment["PATH"] = $"{Path.Combine(winDir, "System32")};{winDir}";
         }
         foreach (string argument in arguments) start.ArgumentList.Add(argument);
+        configure?.Invoke(start);
         Process process = Process.Start(start) ?? throw new InvalidOperationException("DocSet process did not start.");
         _processes.Add(process);
         _job.Add(process);
