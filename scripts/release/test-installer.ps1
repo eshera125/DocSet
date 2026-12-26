@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('0.1.1', '0.1.2', '0.1.3')][string]$Version = '0.1.1',
+    [ValidateSet('0.1.1', '0.1.2', '0.1.3', '0.1.4')][string]$Version = '0.1.1',
     [string]$PublishedBaseline,
     [switch]$LocalTestChannel,
     [switch]$WindowsSandbox
@@ -11,15 +11,19 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 if (!$IsWindows -or ![Environment]::Is64BitProcess) { throw 'Use PowerShell 7 on Windows x64.' }
 if ($LocalTestChannel -and $WindowsSandbox) { throw 'Specify either -LocalTestChannel or -WindowsSandbox.' }
-$baselineVersion = if ($Version -eq '0.1.3') { '0.1.2' } elseif ($Version -eq '0.1.2') { '0.1.1' } else { '0.1.0' }
-$baselinePackageHash = if ($Version -eq '0.1.3') {
+$baselineVersion = if ($Version -eq '0.1.4') { '0.1.3' } elseif ($Version -eq '0.1.3') { '0.1.2' } elseif ($Version -eq '0.1.2') { '0.1.1' } else { '0.1.0' }
+$baselinePackageHash = if ($Version -eq '0.1.4') {
+    'DEF26F7B6027CE08DD5B2F6F65ED375740B74CFF27BFB5F4F59BB24BB07EE74B'
+} elseif ($Version -eq '0.1.3') {
     '05F154BEDCC0F2155FEFB9CB1D1086292DAF491AB7006DCD217C7B63657A97EC'
 } elseif ($Version -eq '0.1.2') {
     '6AC65512D88A030DF24442D2933B50523B855AE4B352513445C6782D670E1709'
 } else {
     '19863E0675A22BDC494B2A82BE8A9CE10340B8612C02D4FC068F59508F5E71BE'
 }
-$baselineCommit = if ($Version -eq '0.1.3') {
+$baselineCommit = if ($Version -eq '0.1.4') {
+    'ca5746df40fb1f16bde67651063513eae38aaf3d'
+} elseif ($Version -eq '0.1.3') {
     'c88c1962fbad000e04725f4da4ac44a7db15ed9c'
 } elseif ($Version -eq '0.1.2') {
     'c035b4f416f41e9cca19cea4e8bb573c9a48e150'
