@@ -10,6 +10,8 @@ DocSet 0.1.1 из `c035b4f416f41e9cca19cea4e8bb573c9a48e150` прошёл тех
 
 H.4.0 — система обратной связи — реализована и выпущена в DocSet 0.1.2 из `c88c1962fbad000e04725f4da4ac44a7db15ed9c` 12.12.2026. GitHub Actions CI #49005016564 прошёл: Full Windows regression и NuGet dependency audit успешны. Установка и обновление 0.1.1 → 0.1.2 проверены в локальном тестовом канале на Windows-сервере; проверка на чистой Windows не выполнялась. [H.4.0](H4_0_FEEDBACK.md), [текущее состояние](CURRENT_STATE.md), [GitHub Release v0.1.2](https://github.com/eshera125/DocSet/releases/tag/v0.1.2). Другие продуктовые фазы не начинать без отдельного поручения.
 
+DocSet 0.1.3 (пакетное прикрепление материалов, единый профиль ИИ, автоматическое и ручное распознавание) опубликован 26.12.2026 из `ca5746df40fb1f16bde67651063513eae38aaf3d` (тег `v0.1.3`). На этом SHA прошли `All -E2ERepeat 2` + package, GitHub regression CI и Windows Sandbox-проверка обновления `0.1.2 → 0.1.3` на SAY-Book runner’е; подробности и ссылки — в [текущем состоянии](CURRENT_STATE.md#выпуск-docset-013-26122026). [GitHub Release v0.1.3](https://github.com/eshera125/DocSet/releases/tag/v0.1.3)
+
 Актуальный спринт — пакетное прикрепление материалов и единый доступ к ИИ. [Матрица проверок и ограничения](CURRENT_STATE.md).
 
 | Фаза | Итог | Документы |

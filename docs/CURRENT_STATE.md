@@ -1,5 +1,13 @@
 # Текущее состояние DocSet
 
+## Выпуск DocSet 0.1.3 (26.12.2026)
+
+Опубликован [DocSet 0.1.3](https://github.com/eshera125/DocSet/releases/tag/v0.1.3) из коммита `ca5746df40fb1f16bde67651063513eae38aaf3d` (тег `v0.1.3`). Ассеты: `DocSet-win-x64-Setup.exe` (297 834 029 байт, SHA-256 `f91cb99fdf98fd37ea586a50e2a6664d96848d857c39128041018f8daef388d5`), `DocSet.Desktop-0.1.3-win-x64-full.nupkg` (290 319 917 байт, SHA-256 `def26f7b6027ce08dd5b2f6f65ed375740b74cff27bfb5f4f59bb24bb07ee74b`), `releases.win-x64.json`, `release.json`, `release-notes.md`, `SHA256SUMS.txt`. Продукт `0.1.3+ca5746d…`; `SHA256SUMS.txt` и индекс Velopack сверены.
+
+Проверки на `ca5746d` перед публикацией: [DocSet regression 51961580545](https://github.com/eshera125/DocSet/actions/runs/51961580545) — успешно (Full Windows 14 мин, Linux material-AI 3 мин, NuGet Audit, Windows UI/E2E/PDF 19 мин, Windows isolated update 0.1.2→0.1.3 8 мин); [DocSet production release verify 51961628171](https://github.com/eshera125/DocSet/actions/runs/51961628171) — успешно (`All -E2ERepeat 2` + package: Full 918 с, UI-review 51 с, E2E-1 986 с, E2E-2 981 с, PDF 34 с, Audit 8 с; source `ca5746d`, `dirty=false`, EXE SHA-256 `9714BFFB5D071EAD7F6952C4244798E454F82D8DE968927C85FDE68490742899`, DLL SHA-256 `A03011F4B116B110C7367E19EE6FE23AFADCEE46D1E11BD53B6B21C541A0E9B6`); [DocSet SAY-Book Sandbox 51961630666](https://github.com/eshera125/DocSet/actions/runs/51961630666) — успешно (`cleanWindowsVerified: true`, `ocrVerified: true`, цикл 0.1.2→0.1.3). Повторное независимое ревью дельты `6c90dd7..ca5746d` — без findings.
+
+Для релизного gate исправлены: подготовка Python PDF runtime до `All` в `release.yml` и таймаут 180 минут; передача bundled runtime fixture-процессу в `DesktopDriver.LaunchFixture` (безопасное чтение env); уникальный marker-файл в `AttachFromDialog`/`PickFiles` для проверки целевой папки файлового диалога (устраняет ложное срабатывание `InDirectory` при совпадающих именах в предыдущей папке). Временная диагностическая ветка `diag/picker-dump` удалена.
+
 ## Перенос в публичный репозиторий (26.12.2026)
 
 Подготовлен перенос в чистый публичный репозиторий `eshera125/DocSet`; старый репозиторий с полной историей сохранён как приватный архив `eshera125/DocSet-private-archive` и переведён в read-only. Обратная связь H.4.0 направлена в отдельный приватный репозиторий `eshera125/DocSet-feedback`, тестовое Issue перенесено туда как #1. Чистая история нового репозитория начинается с корневого коммита `0fcb408` (939 файлов, без родителей); прежние ветки остались только в архиве. План, очистка, сохраняемые контракты и открытые шаги описаны в [PUBLIC_REPO_MIGRATION.md](PUBLIC_REPO_MIGRATION.md).
