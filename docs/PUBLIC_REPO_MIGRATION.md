@@ -74,8 +74,12 @@
 4. Локальный `origin` переключён на новый репозиторий; старая история доступна
    через remote `archive` с отключённым push. Локальные старые ветки удалены после
    проверки, что все они сохранены в архиве.
-5. Actions и workflow-файлы активны на публичном репозитории; обычный CI
-   `DocSet regression` запускается после HTTPS-пуша.
+5. Actions и workflow-файлы активны на публичном репозитории; CI
+   `DocSet regression` на коммите `b0e45b7` прошёл все три задания:
+   `NuGet dependency audit` (42 с), `Material and AI Linux regression` (4 м 0 с),
+   `Full Windows regression` (15 м 7 с). Опциональные задания `windows-checks` и
+   `installer-check` пропущены, потому что push не содержал маркер `[windows-checks]`.
+   [Run 51924286634](https://github.com/eshera125/DocSet/actions/runs/51924286634).
 
 ## Ручные шаги на SAY-Book
 
