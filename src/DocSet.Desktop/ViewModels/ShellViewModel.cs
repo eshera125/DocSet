@@ -277,7 +277,8 @@ public sealed class ShellViewModel : ObservableBase, IDisposable
     public bool IsInspectorVisible => HasObject && IsInspectorOpen;
 
     /// <summary>Показывать резервный инспектор оболочки только на разделах без собственного контекстного инспектора (на «Акты АОСР» и «Материалы» используется единый ContextInspectorPane раздела).</summary>
-    public bool IsShellInspectorVisible => HasObject && IsInspectorOpen && Section is not (ShellSection.Acts or ShellSection.Materials);
+    public bool IsShellInspectorVisible => HasObject && IsInspectorOpen &&
+        Section is not (ShellSection.Acts or ShellSection.Materials or ShellSection.Normative or ShellSection.People or ShellSection.Organizations);
 
     public bool IsInspectorFullscreen
     {

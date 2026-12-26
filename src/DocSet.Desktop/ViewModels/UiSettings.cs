@@ -16,6 +16,8 @@ public sealed record GridColumnLayout(string Key, int DisplayIndex, double Width
 
 public enum UiTheme { System, Light, Dark }
 
+public enum ToolbarLabelMode { IconAndLabel, IconOnly }
+
 /// <summary>
 /// Пользовательские настройки интерфейса (не данные объекта): тема, плотность таблиц, размер текста,
 /// ширина инспектора, состояния сворачиваемых панелей и раскладки таблиц.
@@ -30,7 +32,7 @@ public sealed class UiSettings
     public const double MaxInspectorWidth = 680.0;
 
     public static readonly IReadOnlyList<double> AllowedTableRowHeights = [22.0, 25.0, 30.0, 34.0];
-    public static readonly IReadOnlyList<double> AllowedBaseFontSizes = [11.0, 12.0, 13.0, 14.0];
+    public static readonly IReadOnlyList<double> AllowedBaseFontSizes = [11.0, 12.0, 13.0, 14.0, 15.0, 16.0];
     public static readonly IReadOnlyList<double> InspectorWidthPresets = [380.0, 430.0, 520.0];
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
@@ -196,6 +198,20 @@ public sealed class UiSettings
         }
     }
 
+    /// <summary>Режим подписей кнопок на панелях действий: иконка+подпись (с автосхлопыванием) или только иконка.</summary>
+    public ToolbarLabelMode ToolbarLabelMode
+    {
+        get => Enum.IsDefined(_data.ToolbarLabelMode) ? _data.ToolbarLabelMode : ToolbarLabelMode.IconAndLabel;
+        set
+        {
+            var normalized = Enum.IsDefined(value) ? value : ToolbarLabelMode.IconAndLabel;
+            if (_data.ToolbarLabelMode == normalized) return;
+            _data.ToolbarLabelMode = normalized;
+            Save();
+            AppearanceChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public void ResetAppearanceToCompact()
     {
         _data.Theme = UiTheme.System;
@@ -203,12 +219,13 @@ public sealed class UiSettings
         _data.ComfortableRows = false;
         _data.BaseFontSize = DefaultBaseFontSize;
         _data.InspectorWidth = DefaultInspectorWidth;
+        _data.ToolbarLabelMode = ToolbarLabelMode.IconAndLabel;
         Save();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public string FormatAppearanceSummary() =>
-        $"{DensityLabel(TableRowHeight)} · {TableRowHeight:0} DIP · {BaseFontSize:0} DIP";
+        $"{DensityLabel(TableRowHeight)} · {TableRowHeight:0} DIP · {BaseFontSize:0} пт";
 
     public static double NormalizeTableRowHeight(double value)
     {
@@ -344,6 +361,8 @@ public sealed class UiSettings
         public double? TableRowHeight { get; set; }
 
         public double? BaseFontSize { get; set; }
+
+        public ToolbarLabelMode ToolbarLabelMode { get; set; }
 
         public double? InspectorWidth { get; set; }
 

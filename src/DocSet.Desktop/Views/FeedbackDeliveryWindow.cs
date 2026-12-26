@@ -27,6 +27,15 @@ internal static class FeedbackDeliveryWindow
         var cancellation = new CancellationTokenSource();
         bool finished = false;
         cancel.Click += (_, _) => { cancel.IsEnabled = false; status.Text = "Отменяем. Локальные копии остаются в очереди…"; cancellation.Cancel(); };
+        close.Click += (_, _) => window.Close();
+        window.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape && finished)
+            {
+                e.Handled = true;
+                window.Close();
+            }
+        };
         close.IsEnabled = false;
         issue.Click += (_, _) =>
         {

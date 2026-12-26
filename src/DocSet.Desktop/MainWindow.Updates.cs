@@ -16,12 +16,73 @@ public partial class MainWindow
     private readonly CancellationTokenSource _updateLifetime = new();
     private bool _updateBusy;
     private (UpdateManager Manager, VelopackAsset Asset)? _approvedUpdate;
+    private Window? _updateProgressWindow;
+    private TextBlock? _updateProgressStatus;
+    private ProgressBar? _updateProgressBar;
+    private TextBlock? _updateProgressDetail;
+
+    private void ShowUpdateProgress(string status, int? percent = null, string? detail = null)
+    {
+        if (_updateProgressWindow is null || !_updateProgressWindow.IsLoaded)
+        {
+            var body = new StackPanel { Margin = new Thickness(16) };
+            _updateProgressStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) };
+            _updateProgressBar = new ProgressBar { Height = 16, Minimum = 0, Maximum = 100, IsIndeterminate = true };
+            _updateProgressDetail = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Opacity = 0.8 };
+            body.Children.Add(_updateProgressStatus);
+            body.Children.Add(_updateProgressBar);
+            body.Children.Add(_updateProgressDetail);
+            _updateProgressWindow = new Window
+            {
+                Title = "Обновление DocSet",
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Width = 420,
+                Height = 165,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                Content = body,
+            };
+            _updateProgressWindow.Closed += (_, _) =>
+            {
+                _updateProgressWindow = null;
+                _updateProgressStatus = null;
+                _updateProgressBar = null;
+                _updateProgressDetail = null;
+            };
+            _updateProgressWindow.Show();
+        }
+        else if (!_updateProgressWindow.IsVisible)
+        {
+            _updateProgressWindow.Show();
+        }
+
+        if (_updateProgressStatus is not null) _updateProgressStatus.Text = status;
+        if (_updateProgressBar is not null)
+        {
+            _updateProgressBar.IsIndeterminate = percent is null;
+            if (percent is int value) _updateProgressBar.Value = Math.Clamp(value, 0, 100);
+        }
+        if (_updateProgressDetail is not null) _updateProgressDetail.Text = detail ?? "";
+    }
+
+    private void CloseUpdateProgress()
+    {
+        if (_updateProgressWindow is { IsLoaded: true } window)
+            window.Close();
+    }
 
     internal async Task CheckForUpdatesAsync(bool interactive)
     {
         if (_updateBusy)
         {
-            if (interactive) UpdateMessage("Проверка или загрузка обновления уже выполняется.");
+            if (interactive)
+            {
+                if (_updateProgressWindow is { IsLoaded: true } active)
+                    active.Activate();
+                else
+                    ShowUpdateProgress("Проверка или загрузка обновления выполняется…", detail: "Подождите завершения текущей операции.");
+            }
             return;
         }
 
@@ -37,6 +98,7 @@ public partial class MainWindow
                 return;
             }
 
+            if (interactive) ShowUpdateProgress("Проверка наличия обновлений…");
             var update = await manager.CheckForUpdatesAsync().WaitAsync(closing);
             var asset = update?.TargetFullRelease;
             if (asset is not null && (!string.Equals(asset.PackageId, manager.AppId, StringComparison.Ordinal) ||
@@ -45,6 +107,7 @@ public partial class MainWindow
             MenuCheckUpdates.Header = asset is null ? "Проверить обновления…" : $"Проверить обновления… ({asset.Version})";
             if (!interactive) return;
 
+            CloseUpdateProgress();
             string version = $"Установленная версия: {manager.CurrentVersion}";
             if (asset is null)
             {
@@ -59,10 +122,17 @@ public partial class MainWindow
             }
 
             MenuCheckUpdates.Header = $"Загрузка обновления {asset.Version}…";
+            ShowUpdateProgress($"Загрузка DocSet {asset.Version}…", 0, "0%");
             using var download = CancellationTokenSource.CreateLinkedTokenSource(closing);
             download.CancelAfter(TimeSpan.FromMinutes(10));
-            await manager.DownloadUpdatesAsync(update!, cancelToken: download.Token);
+            await manager.DownloadUpdatesAsync(
+                update!,
+                progress: percent => Dispatcher.BeginInvoke(() =>
+                    ShowUpdateProgress($"Загрузка DocSet {asset.Version}…", percent, $"{percent}%")),
+                cancelToken: download.Token);
+            ShowUpdateProgress($"Обновление DocSet {asset.Version} загружено", 100, "Готово к установке.");
             MenuCheckUpdates.Header = $"Проверить обновления… ({asset.Version})";
+            CloseUpdateProgress();
             if (!CanInstallUpdate(out reason))
             {
                 UpdateMessage(reason);
@@ -83,13 +153,18 @@ public partial class MainWindow
         {
             if (!closing.IsCancellationRequested)
             {
+                CloseUpdateProgress();
                 MenuCheckUpdates.Header = "Проверить обновления…";
                 if (interactive)
                     UpdateMessage($"Установленная версия: {ReleaseUpdates.BuildVersion}\n\n" +
                         "Обновление недоступно. Проверьте подключение к интернету и повторите проверку.");
             }
         }
-        finally { _updateBusy = false; }
+        finally
+        {
+            CloseUpdateProgress();
+            _updateBusy = false;
+        }
     }
 
     private bool CanInstallUpdate(out string reason)

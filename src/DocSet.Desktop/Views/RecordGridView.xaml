@@ -51,8 +51,8 @@
                             </Style>
                         </Button.Style>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE710;" Style="{StaticResource IconText}" Margin="0,0,5,0" />
-                            <TextBlock Text="{Binding AddLabel}" />
+                            <TextBlock Text="&#xE710;" Style="{StaticResource IconText}" />
+                            <TextBlock x:Name="AddButtonLabel" Text="{Binding AddLabel}" Margin="5,0,0,0" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource ToolbarButton}" Command="{Binding DuplicateRowsCommand}" ToolTip="Дублировать выделенные строки" AutomationProperties.Name="Дублировать выделенные строки"
@@ -70,15 +70,21 @@
                             ToolTip="Найти в таблице (Ctrl+F) / Заменить (Ctrl+H)" Margin="2,1"
                             AutomationProperties.Name="Найти в таблице">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="11" Margin="0,0,4,0" />
-                            <TextBlock Text="Найти" />
+                            <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="11" />
+                            <TextBlock x:Name="FindButtonLabel" Text="Найти" Margin="4,0,0,0" />
                         </StackPanel>
                     </Button>
                     <Grid VerticalAlignment="Center" Margin="2,1">
                         <ToggleButton x:Name="ColumnsToggle" Style="{StaticResource CompactToggleButton}"
                                       Background="Transparent" BorderThickness="0" Padding="7,3"
-                                      Content="Колонки" ToolTip="Показать или скрыть колонки и закрепление"
-                                      IsHitTestVisible="{Binding IsOpen, ElementName=ColumnsPopup, Converter={StaticResource Inverse}}" />
+                                      ToolTip="Показать или скрыть колонки и закрепление"
+                                      AutomationProperties.Name="Колонки"
+                                      IsHitTestVisible="{Binding IsOpen, ElementName=ColumnsPopup, Converter={StaticResource Inverse}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE762;" Style="{StaticResource IconText}" FontSize="11" />
+                                <TextBlock x:Name="ColumnsButtonLabel" Text="Колонки" Margin="5,0,0,0" />
+                            </StackPanel>
+                        </ToggleButton>
                         <Popup x:Name="ColumnsPopup" PlacementTarget="{Binding ElementName=ColumnsToggle}" Placement="Bottom" StaysOpen="False"
                                IsOpen="{Binding IsChecked, ElementName=ColumnsToggle, Mode=TwoWay}" AllowsTransparency="True">
                             <Border Style="{StaticResource PopupPanel}" MinWidth="205">

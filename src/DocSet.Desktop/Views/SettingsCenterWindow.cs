@@ -311,10 +311,12 @@ internal static class SettingsCenterWindow
             var fontPanel = new WrapPanel();
             foreach (var (value, label, id) in new[]
             {
-                (11.0, "11 DIP (мелкий)", "AppearanceFont11"),
-                (12.0, "12 DIP (Компактный)", "AppearanceFont12"),
-                (13.0, "13 DIP (стандартный)", "AppearanceFont13"),
-                (14.0, "14 DIP (крупный)", "AppearanceFont14"),
+                (11.0, "11 пт (мелкий)", "AppearanceFont11"),
+                (12.0, "12 пт (компактный)", "AppearanceFont12"),
+                (13.0, "13 пт (стандартный)", "AppearanceFont13"),
+                (14.0, "14 пт (крупный)", "AppearanceFont14"),
+                (15.0, "15 пт (очень крупный)", "AppearanceFont15"),
+                (16.0, "16 пт (максимальный)", "AppearanceFont16"),
             })
             {
                 var radio = new RadioButton { GroupName = "AppearanceFont", Content = label, Margin = new Thickness(0, 2, 14, 2) };
@@ -324,14 +326,36 @@ internal static class SettingsCenterWindow
                     if (syncing) return;
                     settings.BaseFontSize = value;
                     actions.ApplyAppearance();
-                    footerStatus.Text = $"Размер текста: {value:0} DIP.";
+                    footerStatus.Text = $"Размер шрифта (кегль): {value:0} пт.";
                 };
                 fontButtons.Add((value, radio));
                 fontPanel.Children.Add(radio);
             }
-            AddCard(appearance, "3. Размер основного текста",
+            AddCard(appearance, "3. Размер шрифта (кегль)",
                 "Применяется к таблицам, формам и диалогам независимо от высоты строк.",
-                fontPanel, "шрифт размер текста типографика dip", "SettingsAppearanceFontCard");
+                fontPanel, "шрифт кегль пт размер текста типографика dip", "SettingsAppearanceFontCard");
+
+            var toolbarModePanel = new WrapPanel();
+            foreach (var (value, label, id) in new[]
+            {
+                (ToolbarLabelMode.IconAndLabel, "Иконка и подпись (при узком окне — только иконка)", "SettingsToolbarIconAndLabel"),
+                (ToolbarLabelMode.IconOnly, "Только иконка", "SettingsToolbarIconOnly"),
+            })
+            {
+                var radio = new RadioButton { GroupName = "SettingsToolbarMode", Content = label, Margin = new Thickness(0, 2, 14, 2), IsChecked = settings.ToolbarLabelMode == value };
+                AutomationProperties.SetAutomationId(radio, id);
+                radio.Checked += (_, _) =>
+                {
+                    if (syncing) return;
+                    settings.ToolbarLabelMode = value;
+                    actions.ApplyAppearance();
+                    footerStatus.Text = value == ToolbarLabelMode.IconOnly ? "Кнопки: только иконки." : "Кнопки: иконка и подпись (с автоскрытием).";
+                };
+                toolbarModePanel.Children.Add(radio);
+            }
+            AddCard(appearance, "4. Кнопки на панелях действий",
+                "В режиме «Иконка и подпись» при сужении рабочей области подписи автоматически скрываются.",
+                toolbarModePanel, "кнопки тулбар иконки подписи панель", "SettingsAppearanceToolbarModeCard");
 
             var widthStack = new StackPanel();
             var presetRow = new DockPanel();

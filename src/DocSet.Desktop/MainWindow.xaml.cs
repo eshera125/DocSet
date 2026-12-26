@@ -182,6 +182,7 @@ public partial class MainWindow : Window
     {
         if (!shell.IsShellInspectorVisible)
         {
+            WorkspaceCenterColumn.MinWidth = 340;
             WorkspaceCenterColumn.Width = new GridLength(1, GridUnitType.Star);
             ShellInspectorColumn.Width = new GridLength(0);
             ShellInspector.Visibility = Visibility.Collapsed;
@@ -192,6 +193,7 @@ public partial class MainWindow : Window
         bool full = shell.IsInspectorFullscreen || ActualWidth is > 0 and < 860;
         if (full)
         {
+            WorkspaceCenterColumn.MinWidth = 0;
             WorkspaceCenterColumn.Width = new GridLength(0);
             ShellInspectorColumn.Width = new GridLength(1, GridUnitType.Star);
             ShellInspectorSplitter.Visibility = Visibility.Collapsed;
@@ -199,8 +201,12 @@ public partial class MainWindow : Window
         }
         else
         {
+            WorkspaceCenterColumn.MinWidth = 340;
             WorkspaceCenterColumn.Width = new GridLength(1, GridUnitType.Star);
-            double maxAllowed = ActualWidth > 420 ? Math.Max(UiSettings.MinInspectorWidth, ActualWidth * 0.58) : UiSettings.DefaultInspectorWidth;
+            double sidebarWidth = shell.IsSidebarCompact ? 46 : 220;
+            double maxAllowed = ActualWidth > 420
+                ? Math.Max(UiSettings.MinInspectorWidth, Math.Min(ActualWidth * 0.58, ActualWidth - sidebarWidth - 360))
+                : UiSettings.DefaultInspectorWidth;
             double targetWidth = Math.Min(shell.InspectorWidth, maxAllowed);
             ShellInspectorColumn.Width = new GridLength(targetWidth);
             ShellInspectorSplitter.Visibility = Visibility.Visible;
@@ -356,7 +362,33 @@ public partial class MainWindow : Window
         }
     }
 
-    internal static void SyncApplicationMenuState(ContextMenu menu, UiSettings settings, ShellViewModel? shell)
+    private void OnTopMenuSubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        var shell = DataContext as ShellViewModel;
+        SyncApplicationMenuState(TopMenuBar, UiSettings.Current, shell);
+        if (shell?.Section == ShellSection.Acts)
+            MenuViewInspector.IsChecked = Acts.IsInspectorOpen;
+    }
+
+    private void OnMinimizeWindow(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximizeRestoreWindow(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
+
+    private void OnWindowStateChanged(object sender, EventArgs e)
+    {
+        bool maximized = WindowState == WindowState.Maximized;
+        RootShell.Margin = maximized ? new Thickness(7) : new Thickness(0);
+        if (MaximizeRestoreButton is not null)
+        {
+            MaximizeRestoreButton.Content = maximized ? "\uE923" : "\uE922";
+            MaximizeRestoreButton.ToolTip = maximized ? "Восстановить" : "Развернуть";
+        }
+    }
+
+    internal static void SyncApplicationMenuState(ItemsControl menu, UiSettings settings, ShellViewModel? shell)
     {
         var byId = EnumerateMenuItems(menu)
             .Select(item => (Id: System.Windows.Automation.AutomationProperties.GetAutomationId(item), Item: item))

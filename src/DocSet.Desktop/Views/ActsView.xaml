@@ -94,7 +94,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="TableColumn" Width="*" />
+            <ColumnDefinition x:Name="TableColumn" Width="*" MinWidth="260" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition x:Name="EditorColumn" Width="0" />
         </Grid.ColumnDefinitions>

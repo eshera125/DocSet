@@ -18,6 +18,7 @@ internal static class AppearanceSettingsDialog
         var themeButtons = new List<(UiTheme Value, RadioButton Radio)>();
         var densityButtons = new List<(double Value, RadioButton Radio)>();
         var fontButtons = new List<(double Value, RadioButton Radio)>();
+        var toolbarModeButtons = new List<(ToolbarLabelMode Value, RadioButton Radio)>();
         var widthButtons = new List<(double Value, Button Button)>();
 
         var widthValueLabel = new TextBlock { FontWeight = FontWeights.SemiBold };
@@ -44,6 +45,7 @@ internal static class AppearanceSettingsDialog
                 foreach (var (value, radio) in themeButtons) radio.IsChecked = settings.Theme == value;
                 foreach (var (value, radio) in densityButtons) radio.IsChecked = Math.Abs(settings.TableRowHeight - value) < 0.1;
                 foreach (var (value, radio) in fontButtons) radio.IsChecked = Math.Abs(settings.BaseFontSize - value) < 0.1;
+                foreach (var (value, radio) in toolbarModeButtons) radio.IsChecked = settings.ToolbarLabelMode == value;
                 widthSlider.Value = settings.InspectorWidth;
                 widthValueLabel.Text = $"{settings.InspectorWidth:0} DIP";
             }
@@ -98,14 +100,16 @@ internal static class AppearanceSettingsDialog
         }
         content.Children.Add(Card("2. Плотность таблиц (высота строки, независимо от шрифта)", densityPanel));
 
-        // 3. Размер основного текста
+        // 3. Размер шрифта (кегль)
         var fontPanel = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         foreach (var (value, label, id) in new[]
         {
-            (11.0, "11 DIP (мелкий)", "AppearanceFont11"),
-            (12.0, "12 DIP (Компактный)", "AppearanceFont12"),
-            (13.0, "13 DIP (стандартный)", "AppearanceFont13"),
-            (14.0, "14 DIP (крупный)", "AppearanceFont14"),
+            (11.0, "11 пт (мелкий)", "AppearanceFont11"),
+            (12.0, "12 пт (компактный)", "AppearanceFont12"),
+            (13.0, "13 пт (стандартный)", "AppearanceFont13"),
+            (14.0, "14 пт (крупный)", "AppearanceFont14"),
+            (15.0, "15 пт (очень крупный)", "AppearanceFont15"),
+            (16.0, "16 пт (максимальный)", "AppearanceFont16"),
         })
         {
             var radio = new RadioButton { GroupName = "AppearanceFont", Content = label, Margin = new Thickness(0, 2, 14, 2) };
@@ -119,7 +123,28 @@ internal static class AppearanceSettingsDialog
             fontButtons.Add((value, radio));
             fontPanel.Children.Add(radio);
         }
-        content.Children.Add(Card("3. Размер основного текста (независимо от плотности таблиц)", fontPanel));
+        content.Children.Add(Card("3. Размер шрифта (кегль, независимо от плотности таблиц)", fontPanel));
+
+        // 4. Кнопки на панелях действий
+        var toolbarModePanel = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+        foreach (var (value, label, id) in new[]
+        {
+            (ToolbarLabelMode.IconAndLabel, "Иконка и подпись (при узком окне — только иконка)", "AppearanceToolbarIconAndLabel"),
+            (ToolbarLabelMode.IconOnly, "Только иконка", "AppearanceToolbarIconOnly"),
+        })
+        {
+            var radio = new RadioButton { GroupName = "AppearanceToolbarMode", Content = label, Margin = new Thickness(0, 2, 14, 2) };
+            AutomationProperties.SetAutomationId(radio, id);
+            radio.Checked += (_, _) =>
+            {
+                if (syncing) return;
+                settings.ToolbarLabelMode = value;
+                onApplied();
+            };
+            toolbarModeButtons.Add((value, radio));
+            toolbarModePanel.Children.Add(radio);
+        }
+        content.Children.Add(Card("4. Отображение кнопок на панелях действий", toolbarModePanel));
 
         // 4. Ширина правого инспектора
         var widthContainer = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };

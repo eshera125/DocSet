@@ -3,9 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:DocSet.Desktop.Views"
         xmlns:controls="clr-namespace:DocSet.Desktop.Controls"
-        Title="DocSet" Width="1360" Height="850" MinWidth="360" MinHeight="340"
+        Title="DocSet" Width="1360" Height="850" MinWidth="420" MinHeight="340"
         WindowStartupLocation="CenterScreen" Style="{StaticResource WindowSurface}"
-        PreviewKeyDown="OnWorkspaceKeys" SizeChanged="OnWindowSizeChanged">
+        PreviewKeyDown="OnWorkspaceKeys" SizeChanged="OnWindowSizeChanged"
+        StateChanged="OnWindowStateChanged">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="36" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
     <Window.InputBindings>
         <KeyBinding Modifiers="Control+Shift" Key="N" Command="{Binding CreateObjectCommand}" />
         <KeyBinding Modifiers="Control" Key="O" Command="{Binding OpenFolderCommand}" />
@@ -21,9 +25,10 @@
         <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
             <Setter Property="Foreground" Value="{DynamicResource SidebarTextBrush}" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Padding" Value="8,4" />
-            <Setter Property="Margin" Value="5,1" />
-            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="6,1" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="BorderThickness" Value="0" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource SidebarActiveBrush}" />
@@ -34,13 +39,75 @@
         </Style>
         <Style x:Key="NavGroupLabel" TargetType="TextBlock" BasedOn="{StaticResource MicroCaptionText}">
             <Setter Property="Foreground" Value="{DynamicResource SidebarMutedBrush}" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Margin" Value="12,10,6,3" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="Margin" Value="14,12,8,4" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSidebarCompact}" Value="True">
                     <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </Style.Triggers>
+        </Style>
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PressedBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CaptionCloseButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#C42B1C" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#A52318" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TopBarMenu" TargetType="Menu">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}" />
+        </Style>
+        <Style x:Key="TopBarMenuItem" TargetType="MenuItem">
+            <Setter Property="Padding" Value="7,4" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
         </Style>
         <DataTemplate x:Key="NavItem">
             <Button Style="{StaticResource NavButton}" ToolTip="{Binding Title}" AutomationProperties.Name="{Binding Title}"
@@ -111,19 +178,20 @@
         </DataTemplate>
     </Window.Resources>
 
-    <DockPanel Background="{DynamicResource AppBackgroundBrush}" LastChildFill="True">
-        <!-- ===== Компактная верхняя панель ===== -->
+    <DockPanel x:Name="RootShell" Background="{DynamicResource AppBackgroundBrush}" LastChildFill="True">
+        <!-- ===== Единая верхняя панель (WindowChrome: бренд + все пункты меню + действия + кнопки окна) ===== -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
-                BorderThickness="0,0,0,1" MinHeight="{StaticResource TopBarHeight}" Padding="6,4">
+                BorderThickness="0,0,0,1" Height="36" Padding="6,0,0,0">
             <DockPanel LastChildFill="True">
-                <!-- Правая группа: Меню ⋯, Сохранить, Настройки ⚙, Обратная связь, Быстрая тема -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource IconButton}" Click="OnQuickThemeToggle" Margin="0,0,4,0"
+                <!-- Правая группа: быстрые действия + системные кнопки окна -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Style="{StaticResource IconButton}" Click="OnQuickThemeToggle" Margin="0,0,2,0"
                             AutomationProperties.AutomationId="QuickThemeToggle"
                             AutomationProperties.Name="Переключить тему" ToolTip="Переключить светлую / тёмную тему">
                         <TextBlock Text="&#xE793;" Style="{StaticResource IconText}" />
                     </Button>
-                    <Button Style="{StaticResource IconButton}" Click="OnFeedback" Margin="0,0,4,0"
+                    <Button Style="{StaticResource IconButton}" Click="OnFeedback" Margin="0,0,2,0"
                             AutomationProperties.AutomationId="FeedbackQuickButton"
                             AutomationProperties.Name="Обратная связь" ToolTip="Обратная связь (Ctrl+Alt+F)">
                         <TextBlock Text="&#xED15;" Style="{StaticResource IconText}" />
@@ -133,7 +201,7 @@
                             AutomationProperties.Name="Настройки" ToolTip="Настройки DocSet (Ctrl+,)">
                         <TextBlock Text="&#xE713;" Style="{StaticResource IconText}" />
                     </Button>
-                    <Button Style="{StaticResource SegmentButton}" Command="{Binding Acts.SaveCommand}" Margin="0,0,4,0"
+                    <Button Style="{StaticResource SegmentButton}" Command="{Binding Acts.SaveCommand}" Margin="0,0,6,0"
                             AutomationProperties.AutomationId="SaveObject"
                             ToolTip="Сохранить изменения (Ctrl+S)" AutomationProperties.Name="Сохранить изменения"
                             Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
@@ -146,163 +214,17 @@
                                      Visibility="{Binding Acts.HasUnsavedChanges, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="AppMenuButton" Style="{StaticResource IconButton}" Click="OnApplicationMenu"
-                            Content="⋯" FontSize="17" Width="30"
-                            AutomationProperties.AutomationId="AppMenuButton"
-                            ToolTip="Меню приложения" AutomationProperties.Name="Меню приложения">
-                        <Button.ContextMenu>
-                            <ContextMenu x:Name="ApplicationMenu" Style="{StaticResource CompactContextMenu}"
-                                         AutomationProperties.AutomationId="ApplicationMenu"
-                                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                                         Opened="OnApplicationMenuOpened">
-                                <!-- 1. Файл -->
-                                <MenuItem x:Name="MenuCategoryFile" Header="Файл" AutomationProperties.AutomationId="MenuCategoryFile">
-                                    <MenuItem x:Name="MenuFileCreateConstruction" Header="Создать строительство…"
-                                              AutomationProperties.AutomationId="MenuFileCreateConstruction"
-                                              Command="{Binding CreateConstructionCommand}" />
-                                    <MenuItem x:Name="MenuFileCreateObject" Header="Создать рабочий объект…" InputGestureText="Ctrl+Shift+N"
-                                              AutomationProperties.AutomationId="MenuFileCreateObject"
-                                              Command="{Binding CreateObjectCommand}" />
-                                    <MenuItem x:Name="MenuFileOpenFolder" Header="Открыть папку объекта…" InputGestureText="Ctrl+O"
-                                              AutomationProperties.AutomationId="MenuFileOpenFolder"
-                                              Command="{Binding OpenFolderCommand}" />
-                                    <MenuItem x:Name="MenuFileCloseObject" Header="Закрыть объект"
-                                              AutomationProperties.AutomationId="MenuFileCloseObject"
-                                              Command="{Binding CloseObjectCommand}" />
-                                    <Separator />
-                                    <MenuItem x:Name="MenuFileSave" Header="Сохранить изменения" InputGestureText="Ctrl+S"
-                                              AutomationProperties.AutomationId="MenuFileSave"
-                                              Command="{Binding Acts.SaveCommand}" IsEnabled="{Binding HasObject}" />
-                                    <MenuItem x:Name="MenuFileDrafts" Header="Черновики объекта…"
-                                              AutomationProperties.AutomationId="MenuFileDrafts"
-                                              Click="OnReviewDrafts" IsEnabled="{Binding HasObject}" />
-                                    <Separator />
-                                    <MenuItem x:Name="MenuFileChooseWorkspace" Header="Выбрать рабочую папку…"
-                                              AutomationProperties.AutomationId="MenuFileChooseWorkspace"
-                                              Click="OnChooseWorkspace" />
-                                    <MenuItem x:Name="MenuFileBackupWorkspace" Header="Создать резервную копию…"
-                                              AutomationProperties.AutomationId="MenuFileBackupWorkspace"
-                                              Click="OnBackupWorkspace" IsEnabled="{Binding IsWorkspaceReady}" />
-                                    <MenuItem x:Name="MenuFileRestoreWorkspace" Header="Восстановить резервную копию…"
-                                              AutomationProperties.AutomationId="MenuFileRestoreWorkspace"
-                                              Click="OnRestoreWorkspace" />
-                                </MenuItem>
-
-                                <!-- 2. Правка -->
-                                <MenuItem x:Name="MenuCategoryEdit" Header="Правка" AutomationProperties.AutomationId="MenuCategoryEdit">
-                                    <MenuItem x:Name="MenuEditUndo" Header="Отменить" InputGestureText="Ctrl+Z"
-                                              AutomationProperties.AutomationId="MenuEditUndo"
-                                              Command="{Binding Acts.UndoCommand}" IsEnabled="{Binding HasObject}" />
-                                    <MenuItem x:Name="MenuEditRedo" Header="Повторить" InputGestureText="Ctrl+Y"
-                                              AutomationProperties.AutomationId="MenuEditRedo"
-                                              Command="{Binding Acts.RedoCommand}" IsEnabled="{Binding HasObject}" />
-                                    <Separator />
-                                    <MenuItem x:Name="MenuEditObjectFiles" Header="Документы объекта…" InputGestureText="Ctrl+Shift+F"
-                                              AutomationProperties.AutomationId="MenuEditObjectFiles"
-                                              Click="OnObjectFiles" IsEnabled="{Binding HasObject}" />
-                                </MenuItem>
-
-                                <!-- 3. Вид -->
-                                <MenuItem x:Name="MenuCategoryView" Header="Вид" AutomationProperties.AutomationId="MenuCategoryView">
-                                    <MenuItem x:Name="MenuViewTheme" Header="Тема" AutomationProperties.AutomationId="MenuViewTheme">
-                                        <MenuItem x:Name="MenuThemeSystem" Header="Системная (как в Windows)" Tag="System"
-                                                  AutomationProperties.AutomationId="MenuThemeSystem" Click="OnTheme" IsCheckable="True" />
-                                        <MenuItem x:Name="MenuThemeLight" Header="Светлая" Tag="Light"
-                                                  AutomationProperties.AutomationId="MenuThemeLight" Click="OnTheme" IsCheckable="True" />
-                                        <MenuItem x:Name="MenuThemeDark" Header="Тёмная" Tag="Dark"
-                                                  AutomationProperties.AutomationId="MenuThemeDark" Click="OnTheme" IsCheckable="True" />
-                                    </MenuItem>
-                                    <MenuItem x:Name="MenuViewDensity" Header="Плотность таблиц" AutomationProperties.AutomationId="MenuViewDensity">
-                                        <MenuItem x:Name="MenuDensity22" Header="Сверхплотный (22 DIP)" Tag="22"
-                                                  AutomationProperties.AutomationId="MenuDensity22" Click="OnTableRowHeight" IsCheckable="True" />
-                                        <MenuItem x:Name="MenuDensity25" Header="Компактный (25 DIP)" Tag="25"
-                                                  AutomationProperties.AutomationId="MenuDensity25" Click="OnTableRowHeight" IsCheckable="True" />
-                                        <MenuItem x:Name="MenuDensity30" Header="Комфортный (30 DIP)" Tag="30"
-                                                  AutomationProperties.AutomationId="MenuDensity30" Click="OnTableRowHeight" IsCheckable="True" />
-                                        <MenuItem x:Name="MenuDensity34" Header="Увеличенный (34 DIP)" Tag="34"
-                                                  AutomationProperties.AutomationId="MenuDensity34" Click="OnTableRowHeight" IsCheckable="True" />
-                                    </MenuItem>
-                                    <MenuItem x:Name="MenuViewFontSize" Header="Размер текста" AutomationProperties.AutomationId="MenuViewFontSize">
-                                        <MenuItem x:Name="MenuFont11" Header="11 DIP (мелкий)" Tag="11"
-                                                  AutomationProperties.AutomationId="MenuFont11" Click="OnBaseFontSize" IsCheckable="True" />
-                                        <MenuItem x:Name="MenuFont12" Header="12 DIP (Компактный)" Tag="12"
-                                                  AutomationProperties.AutomationId="MenuFont12" Click="OnBaseFontSize" IsCheckable="True" />
-                                        <MenuItem x:Name="MenuFont13" Header="13 DIP (стандартный)" Tag="13"
-                                                  AutomationProperties.AutomationId="MenuFont13" Click="OnBaseFontSize" IsCheckable="True" />
-                                        <MenuItem x:Name="MenuFont14" Header="14 DIP (крупный)" Tag="14"
-                                                  AutomationProperties.AutomationId="MenuFont14" Click="OnBaseFontSize" IsCheckable="True" />
-                                    </MenuItem>
-                                    <Separator />
-                                    <MenuItem x:Name="MenuViewSidebar" Header="Свернуть навигацию"
-                                              AutomationProperties.AutomationId="MenuViewSidebar"
-                                              Click="OnToggleSidebarMenu" IsCheckable="True" IsEnabled="{Binding HasObject}" />
-                                    <MenuItem x:Name="MenuViewInspector" Header="Правый инспектор"
-                                              AutomationProperties.AutomationId="MenuViewInspector"
-                                              Click="OnToggleInspectorMenu" IsCheckable="True" IsEnabled="{Binding HasObject}" />
-                                    <MenuItem x:Name="MenuViewBackgroundTasks" Header="Панель фоновых задач"
-                                              AutomationProperties.AutomationId="MenuViewBackgroundTasks"
-                                              Click="OnToggleBackgroundTasksMenu" IsCheckable="True" />
-                                    <Separator />
-                                    <MenuItem x:Name="MenuViewAppearanceSettings" Header="Настроить внешний вид…"
-                                              AutomationProperties.AutomationId="MenuViewAppearanceSettings"
-                                              Click="OnAppearanceSettings" />
-                                </MenuItem>
-
-                                <!-- 4. Настройки -->
-                                <MenuItem x:Name="MenuCategorySettings" Header="Настройки" AutomationProperties.AutomationId="MenuCategorySettings">
-                                    <MenuItem x:Name="MenuSettingsOpen" Header="Все настройки…" InputGestureText="Ctrl+,"
-                                              AutomationProperties.AutomationId="MenuSettingsOpen"
-                                              Click="OnOpenSettings" />
-                                    <Separator />
-                                    <MenuItem x:Name="MenuSettingsAppearance" Header="Внешний вид…"
-                                              AutomationProperties.AutomationId="MenuSettingsAppearance"
-                                              Click="OnAppearanceSettings" />
-                                    <MenuItem x:Name="MenuSettingsAi" Header="Распознавание и ИИ" AutomationProperties.AutomationId="MenuSettingsAi">
-                                        <MenuItem x:Name="MenuSettingsAutoRecognition" Header="Режим и автоматическое распознавание…"
-                                                  AutomationProperties.AutomationId="MenuSettingsAutoRecognition"
-                                                  Click="OnAutomaticRecognitionSettings" />
-                                        <MenuItem x:Name="MenuSettingsAiAdvanced" Header="Финансы, профили и хранение ИИ…"
-                                                  AutomationProperties.AutomationId="MenuSettingsAiAdvanced"
-                                                  Click="OnAiSettings" />
-                                    </MenuItem>
-                                </MenuItem>
-
-                                <!-- 5. Инструменты -->
-                                <MenuItem x:Name="MenuCategoryTools" Header="Инструменты" AutomationProperties.AutomationId="MenuCategoryTools">
-                                    <MenuItem x:Name="MenuToolsRecognition" Header="Распознавание документов…"
-                                              AutomationProperties.AutomationId="MenuToolsRecognition"
-                                              Click="OnOpenRecognitionWorkspace" IsEnabled="{Binding HasObject}" />
-                                    <MenuItem x:Name="MenuToolsAiTesting" Header="Тестирование ИИ…"
-                                              AutomationProperties.AutomationId="MenuToolsAiTesting"
-                                              Click="OnAiTesting" />
-                                    <Separator />
-                                    <MenuItem x:Name="MenuToolsTrash" Header="Корзина…"
-                                              AutomationProperties.AutomationId="MenuToolsTrash"
-                                              Click="OnTrash" IsEnabled="{Binding IsWorkspaceReady}" />
-                                    <MenuItem x:Name="MenuToolsStorageReport" Header="Состояние хранилища…"
-                                              AutomationProperties.AutomationId="MenuToolsStorageReport"
-                                              Click="OnStorageReport" IsEnabled="{Binding HasObject}" />
-                                </MenuItem>
-
-                                <!-- 6. Справка -->
-                                <MenuItem x:Name="MenuCategoryHelp" Header="Справка" AutomationProperties.AutomationId="MenuCategoryHelp">
-                                    <MenuItem Header="Обратная связь…" InputGestureText="Ctrl+Alt+F"
-                                              AutomationProperties.AutomationId="MenuHelpFeedback" Click="OnFeedback" />
-                                    <MenuItem Header="Мои обращения…" AutomationProperties.AutomationId="MenuHelpMyFeedback" Click="OnMyFeedback" />
-                                    <Separator />
-                                    <MenuItem x:Name="MenuCheckUpdates" Header="Проверить обновления…"
-                                              AutomationProperties.AutomationId="MenuCheckUpdates" Click="OnCheckUpdates" />
-                                    <MenuItem x:Name="MenuHelpAbout" Header="О программе…"
-                                              AutomationProperties.AutomationId="MenuHelpAbout"
-                                              Click="OnAbout" />
-                                </MenuItem>
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="OnMinimizeWindow"
+                            ToolTip="Свернуть" AutomationProperties.Name="Свернуть" />
+                    <Button x:Name="MaximizeRestoreButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="OnMaximizeRestoreWindow"
+                            ToolTip="Развернуть" AutomationProperties.Name="Развернуть" />
+                    <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" Click="OnCloseWindow"
+                            ToolTip="Закрыть" AutomationProperties.Name="Закрыть" />
                 </StackPanel>
 
-                <!-- Левая группа: Кнопка навигации, бренд DocSet, переключатель строительства/объекта -->
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Левая группа: Кнопка навигации, бренд DocSet, объект, все пункты меню в одну строку -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Style="{StaticResource IconButton}" Command="{Binding ToggleSidebarCommand}" Margin="0,0,4,0"
                             Visibility="{Binding ShowSidebarToggle, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.AutomationId="ToggleSidebarButton"
@@ -314,9 +236,159 @@
                         <Border Width="7" Height="7" CornerRadius="2" Background="{DynamicResource AccentBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
                         <TextBlock Text="DocSet" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
                     </StackPanel>
+                    <Menu x:Name="TopMenuBar" Style="{StaticResource TopBarMenu}" Margin="0,0,8,0"
+                          AutomationProperties.AutomationId="ApplicationMenu"
+                          MenuItem.SubmenuOpened="OnTopMenuSubmenuOpened"
+                          Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}">
+                        <!-- 1. Файл -->
+                        <MenuItem x:Name="MenuCategoryFile" Header="Файл" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryFile">
+                            <MenuItem x:Name="MenuFileCreateConstruction" Header="Создать строительство…"
+                                      AutomationProperties.AutomationId="MenuFileCreateConstruction"
+                                      Command="{Binding CreateConstructionCommand}" />
+                            <MenuItem x:Name="MenuFileCreateObject" Header="Создать рабочий объект…" InputGestureText="Ctrl+Shift+N"
+                                      AutomationProperties.AutomationId="MenuFileCreateObject"
+                                      Command="{Binding CreateObjectCommand}" />
+                            <MenuItem x:Name="MenuFileOpenFolder" Header="Открыть папку объекта…" InputGestureText="Ctrl+O"
+                                      AutomationProperties.AutomationId="MenuFileOpenFolder"
+                                      Command="{Binding OpenFolderCommand}" />
+                            <MenuItem x:Name="MenuFileCloseObject" Header="Закрыть объект"
+                                      AutomationProperties.AutomationId="MenuFileCloseObject"
+                                      Command="{Binding CloseObjectCommand}" />
+                            <Separator />
+                            <MenuItem x:Name="MenuFileSave" Header="Сохранить изменения" InputGestureText="Ctrl+S"
+                                      AutomationProperties.AutomationId="MenuFileSave"
+                                      Command="{Binding Acts.SaveCommand}" IsEnabled="{Binding HasObject}" />
+                            <MenuItem x:Name="MenuFileDrafts" Header="Черновики объекта…"
+                                      AutomationProperties.AutomationId="MenuFileDrafts"
+                                      Click="OnReviewDrafts" IsEnabled="{Binding HasObject}" />
+                            <Separator />
+                            <MenuItem x:Name="MenuFileChooseWorkspace" Header="Выбрать рабочую папку…"
+                                      AutomationProperties.AutomationId="MenuFileChooseWorkspace"
+                                      Click="OnChooseWorkspace" />
+                            <MenuItem x:Name="MenuFileBackupWorkspace" Header="Создать резервную копию…"
+                                      AutomationProperties.AutomationId="MenuFileBackupWorkspace"
+                                      Click="OnBackupWorkspace" IsEnabled="{Binding IsWorkspaceReady}" />
+                            <MenuItem x:Name="MenuFileRestoreWorkspace" Header="Восстановить резервную копию…"
+                                      AutomationProperties.AutomationId="MenuFileRestoreWorkspace"
+                                      Click="OnRestoreWorkspace" />
+                        </MenuItem>
+
+                        <!-- 2. Правка -->
+                        <MenuItem x:Name="MenuCategoryEdit" Header="Правка" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryEdit">
+                            <MenuItem x:Name="MenuEditUndo" Header="Отменить" InputGestureText="Ctrl+Z"
+                                      AutomationProperties.AutomationId="MenuEditUndo"
+                                      Command="{Binding Acts.UndoCommand}" IsEnabled="{Binding HasObject}" />
+                            <MenuItem x:Name="MenuEditRedo" Header="Повторить" InputGestureText="Ctrl+Y"
+                                      AutomationProperties.AutomationId="MenuEditRedo"
+                                      Command="{Binding Acts.RedoCommand}" IsEnabled="{Binding HasObject}" />
+                            <Separator />
+                            <MenuItem x:Name="MenuEditObjectFiles" Header="Документы объекта…" InputGestureText="Ctrl+Shift+F"
+                                      AutomationProperties.AutomationId="MenuEditObjectFiles"
+                                      Click="OnObjectFiles" IsEnabled="{Binding HasObject}" />
+                        </MenuItem>
+
+                        <!-- 3. Вид -->
+                        <MenuItem x:Name="MenuCategoryView" Header="Вид" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryView">
+                            <MenuItem x:Name="MenuViewTheme" Header="Тема" AutomationProperties.AutomationId="MenuViewTheme">
+                                <MenuItem x:Name="MenuThemeSystem" Header="Системная (как в Windows)" Tag="System"
+                                          AutomationProperties.AutomationId="MenuThemeSystem" Click="OnTheme" IsCheckable="True" />
+                                <MenuItem x:Name="MenuThemeLight" Header="Светлая" Tag="Light"
+                                          AutomationProperties.AutomationId="MenuThemeLight" Click="OnTheme" IsCheckable="True" />
+                                <MenuItem x:Name="MenuThemeDark" Header="Тёмная" Tag="Dark"
+                                          AutomationProperties.AutomationId="MenuThemeDark" Click="OnTheme" IsCheckable="True" />
+                            </MenuItem>
+                            <MenuItem x:Name="MenuViewDensity" Header="Плотность таблиц" AutomationProperties.AutomationId="MenuViewDensity">
+                                <MenuItem x:Name="MenuDensity22" Header="Сверхплотный (22 DIP)" Tag="22"
+                                          AutomationProperties.AutomationId="MenuDensity22" Click="OnTableRowHeight" IsCheckable="True" />
+                                <MenuItem x:Name="MenuDensity25" Header="Компактный (25 DIP)" Tag="25"
+                                          AutomationProperties.AutomationId="MenuDensity25" Click="OnTableRowHeight" IsCheckable="True" />
+                                <MenuItem x:Name="MenuDensity30" Header="Комфортный (30 DIP)" Tag="30"
+                                          AutomationProperties.AutomationId="MenuDensity30" Click="OnTableRowHeight" IsCheckable="True" />
+                                <MenuItem x:Name="MenuDensity34" Header="Увеличенный (34 DIP)" Tag="34"
+                                          AutomationProperties.AutomationId="MenuDensity34" Click="OnTableRowHeight" IsCheckable="True" />
+                            </MenuItem>
+                            <MenuItem x:Name="MenuViewFontSize" Header="Размер шрифта (кегль)" AutomationProperties.AutomationId="MenuViewFontSize">
+                                <MenuItem x:Name="MenuFont11" Header="11 пт (мелкий)" Tag="11"
+                                          AutomationProperties.AutomationId="MenuFont11" Click="OnBaseFontSize" IsCheckable="True" />
+                                <MenuItem x:Name="MenuFont12" Header="12 пт (компактный)" Tag="12"
+                                          AutomationProperties.AutomationId="MenuFont12" Click="OnBaseFontSize" IsCheckable="True" />
+                                <MenuItem x:Name="MenuFont13" Header="13 пт (стандартный)" Tag="13"
+                                          AutomationProperties.AutomationId="MenuFont13" Click="OnBaseFontSize" IsCheckable="True" />
+                                <MenuItem x:Name="MenuFont14" Header="14 пт (крупный)" Tag="14"
+                                          AutomationProperties.AutomationId="MenuFont14" Click="OnBaseFontSize" IsCheckable="True" />
+                                <MenuItem x:Name="MenuFont15" Header="15 пт (очень крупный)" Tag="15"
+                                          AutomationProperties.AutomationId="MenuFont15" Click="OnBaseFontSize" IsCheckable="True" />
+                                <MenuItem x:Name="MenuFont16" Header="16 пт (максимальный)" Tag="16"
+                                          AutomationProperties.AutomationId="MenuFont16" Click="OnBaseFontSize" IsCheckable="True" />
+                            </MenuItem>
+                            <Separator />
+                            <MenuItem x:Name="MenuViewSidebar" Header="Свернуть навигацию"
+                                      AutomationProperties.AutomationId="MenuViewSidebar"
+                                      Click="OnToggleSidebarMenu" IsCheckable="True" IsEnabled="{Binding HasObject}" />
+                            <MenuItem x:Name="MenuViewInspector" Header="Правый инспектор"
+                                      AutomationProperties.AutomationId="MenuViewInspector"
+                                      Click="OnToggleInspectorMenu" IsCheckable="True" IsEnabled="{Binding HasObject}" />
+                            <MenuItem x:Name="MenuViewBackgroundTasks" Header="Панель фоновых задач"
+                                      AutomationProperties.AutomationId="MenuViewBackgroundTasks"
+                                      Click="OnToggleBackgroundTasksMenu" IsCheckable="True" />
+                            <Separator />
+                            <MenuItem x:Name="MenuViewAppearanceSettings" Header="Настроить внешний вид…"
+                                      AutomationProperties.AutomationId="MenuViewAppearanceSettings"
+                                      Click="OnAppearanceSettings" />
+                        </MenuItem>
+
+                        <!-- 4. Настройки -->
+                        <MenuItem x:Name="MenuCategorySettings" Header="Настройки" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategorySettings">
+                            <MenuItem x:Name="MenuSettingsOpen" Header="Все настройки…" InputGestureText="Ctrl+,"
+                                      AutomationProperties.AutomationId="MenuSettingsOpen"
+                                      Click="OnOpenSettings" />
+                            <Separator />
+                            <MenuItem x:Name="MenuSettingsAppearance" Header="Внешний вид…"
+                                      AutomationProperties.AutomationId="MenuSettingsAppearance"
+                                      Click="OnAppearanceSettings" />
+                            <MenuItem x:Name="MenuSettingsAi" Header="Распознавание и ИИ" AutomationProperties.AutomationId="MenuSettingsAi">
+                                <MenuItem x:Name="MenuSettingsAutoRecognition" Header="Режим и автоматическое распознавание…"
+                                          AutomationProperties.AutomationId="MenuSettingsAutoRecognition"
+                                          Click="OnAutomaticRecognitionSettings" />
+                                <MenuItem x:Name="MenuSettingsAiAdvanced" Header="Финансы, профили и хранение ИИ…"
+                                          AutomationProperties.AutomationId="MenuSettingsAiAdvanced"
+                                          Click="OnAiSettings" />
+                            </MenuItem>
+                        </MenuItem>
+
+                        <!-- 5. Инструменты -->
+                        <MenuItem x:Name="MenuCategoryTools" Header="Инструменты" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryTools">
+                            <MenuItem x:Name="MenuToolsRecognition" Header="Распознавание документов…"
+                                      AutomationProperties.AutomationId="MenuToolsRecognition"
+                                      Click="OnOpenRecognitionWorkspace" IsEnabled="{Binding HasObject}" />
+                            <MenuItem x:Name="MenuToolsAiTesting" Header="Тестирование ИИ…"
+                                      AutomationProperties.AutomationId="MenuToolsAiTesting"
+                                      Click="OnAiTesting" />
+                            <Separator />
+                            <MenuItem x:Name="MenuToolsTrash" Header="Корзина…"
+                                      AutomationProperties.AutomationId="MenuToolsTrash"
+                                      Click="OnTrash" IsEnabled="{Binding IsWorkspaceReady}" />
+                            <MenuItem x:Name="MenuToolsStorageReport" Header="Состояние хранилища…"
+                                      AutomationProperties.AutomationId="MenuToolsStorageReport"
+                                      Click="OnStorageReport" IsEnabled="{Binding HasObject}" />
+                        </MenuItem>
+
+                        <!-- 6. Справка -->
+                        <MenuItem x:Name="MenuCategoryHelp" Header="Справка" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryHelp">
+                            <MenuItem Header="Обратная связь…" InputGestureText="Ctrl+Alt+F"
+                                      AutomationProperties.AutomationId="MenuHelpFeedback" Click="OnFeedback" />
+                            <MenuItem Header="Мои обращения…" AutomationProperties.AutomationId="MenuHelpMyFeedback" Click="OnMyFeedback" />
+                            <Separator />
+                            <MenuItem x:Name="MenuCheckUpdates" Header="Проверить обновления…"
+                                      AutomationProperties.AutomationId="MenuCheckUpdates" Click="OnCheckUpdates" />
+                            <MenuItem x:Name="MenuHelpAbout" Header="О программе…"
+                                      AutomationProperties.AutomationId="MenuHelpAbout"
+                                      Click="OnAbout" />
+                        </MenuItem>
+                    </Menu>
                     <Grid VerticalAlignment="Center">
                         <ToggleButton x:Name="ObjectPicker" Style="{StaticResource CompactToggleButton}"
-                                      HorizontalAlignment="Left" MaxWidth="360" HorizontalContentAlignment="Left"
+                                      HorizontalAlignment="Left" MaxWidth="260" HorizontalContentAlignment="Left"
                                       AutomationProperties.AutomationId="ObjectPicker"
                                       ToolTip="Сменить, создать или открыть объект" AutomationProperties.Name="Выбор объекта">
                             <DockPanel>
@@ -365,8 +437,9 @@
                 <!-- Центральное место глобального поиска / быстрого поиска документов -->
                 <Grid Margin="8,0" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                     <Button x:Name="GlobalSearchButton" Style="{StaticResource SegmentButton}" Click="OnObjectFiles"
-                            Background="{DynamicResource SurfaceAltBrush}" MaxWidth="360" HorizontalAlignment="Center"
+                            Background="{DynamicResource SurfaceAltBrush}" MaxWidth="280" HorizontalAlignment="Right"
                             HorizontalContentAlignment="Stretch" Padding="8,2"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
                             AutomationProperties.AutomationId="GlobalSearchTrigger"
                             AutomationProperties.Name="Документы объекта"
                             ToolTip="Найти документ объекта (Ctrl+Shift+F)"
@@ -399,6 +472,7 @@
                                  AppearanceSummary="{Binding AppearanceSummary}"
                                  StartupInfo="{Binding Acts.StartupInfo}"
                                  ActiveTaskCount="{Binding ActiveBackgroundTaskCount}"
+                                 ActiveTaskSummary="{Binding BackgroundTaskSummary}"
                                  IsTasksDrawerOpen="{Binding IsBackgroundTasksOpen, Mode=TwoWay}">
             <StackPanel>
                 <DockPanel LastChildFill="True" Margin="0,0,0,6">
@@ -523,7 +597,7 @@
 
             <Grid x:Name="WorkspaceHost" Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="WorkspaceCenterColumn" Width="*" />
+                    <ColumnDefinition x:Name="WorkspaceCenterColumn" Width="*" MinWidth="340" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition x:Name="ShellInspectorColumn" Width="0" />
                 </Grid.ColumnDefinitions>

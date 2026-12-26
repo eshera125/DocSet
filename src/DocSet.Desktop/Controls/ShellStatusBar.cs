@@ -43,6 +43,10 @@ public sealed class ShellStatusBar : UserControl
         nameof(ActiveTaskCount), typeof(int), typeof(ShellStatusBar),
         new PropertyMetadata(0, OnChanged));
 
+    public static readonly DependencyProperty ActiveTaskSummaryProperty = DependencyProperty.Register(
+        nameof(ActiveTaskSummary), typeof(string), typeof(ShellStatusBar),
+        new PropertyMetadata("", OnChanged));
+
     public static readonly DependencyProperty IsTasksDrawerOpenProperty = DependencyProperty.Register(
         nameof(IsTasksDrawerOpen), typeof(bool), typeof(ShellStatusBar),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnChanged));
@@ -270,6 +274,12 @@ public sealed class ShellStatusBar : UserControl
         set => SetValue(ActiveTaskCountProperty, value);
     }
 
+    public string ActiveTaskSummary
+    {
+        get => (string)GetValue(ActiveTaskSummaryProperty);
+        set => SetValue(ActiveTaskSummaryProperty, value);
+    }
+
     public bool IsTasksDrawerOpen
     {
         get => (bool)GetValue(IsTasksDrawerOpenProperty);
@@ -288,8 +298,9 @@ public sealed class ShellStatusBar : UserControl
     private void UpdateVisuals()
     {
         _dirtyDot.Visibility = HasUnsavedChanges ? Visibility.Visible : Visibility.Collapsed;
-        _statusLabel.Text = StatusText ?? "";
-        _statusLabel.Visibility = string.IsNullOrWhiteSpace(StatusText) ? Visibility.Collapsed : Visibility.Visible;
+        bool hideEmptyObjectHint = string.Equals(StatusText, "Объект не открыт", StringComparison.Ordinal);
+        _statusLabel.Text = hideEmptyObjectHint ? "" : (StatusText ?? "");
+        _statusLabel.Visibility = string.IsNullOrWhiteSpace(_statusLabel.Text) ? Visibility.Collapsed : Visibility.Visible;
 
         _draftLabel.Text = DraftStatusText ?? "";
         _draftLabel.ToolTip = DraftStatusText;
@@ -298,14 +309,28 @@ public sealed class ShellStatusBar : UserControl
         _recoveryLabel.Visibility = HasRecoveryIssues ? Visibility.Visible : Visibility.Collapsed;
         _recoveryLabel.ToolTip = RecoveryToolTip;
 
-        _appearanceLabel.Text = AppearanceSummary ?? "";
-        _appearanceLabel.Visibility = string.IsNullOrWhiteSpace(AppearanceSummary) ? Visibility.Collapsed : Visibility.Visible;
-
-        _startupLabel.Text = StartupInfo ?? "";
-        _startupLabel.Visibility = string.IsNullOrWhiteSpace(StartupInfo) ? Visibility.Collapsed : Visibility.Visible;
+        // Технические сведения (плотность/DIP/время запуска) не показываем обычному пользователю в нижней строке.
+        _appearanceLabel.Text = "";
+        _appearanceLabel.Visibility = Visibility.Collapsed;
+        _startupLabel.Text = "";
+        _startupLabel.Visibility = Visibility.Collapsed;
 
         _tasksToggle.IsChecked = IsTasksDrawerOpen;
-        _tasksToggleLabel.Text = ActiveTaskCount > 0 ? $"Фоновые задачи ({ActiveTaskCount})" : "Фоновые задачи";
+        bool showTasks = ActiveTaskCount > 0 || IsTasksDrawerOpen;
+        _tasksToggle.Visibility = showTasks ? Visibility.Visible : Visibility.Collapsed;
+        if (ActiveTaskCount > 0)
+        {
+            string summary = string.IsNullOrWhiteSpace(ActiveTaskSummary)
+                ? $"Выполняется задач: {ActiveTaskCount}"
+                : ActiveTaskSummary;
+            _tasksToggleLabel.Text = summary.Length > 48 ? summary[..47] + "…" : summary;
+            _tasksToggle.ToolTip = summary + "\nНажмите, чтобы показать или остановить фоновые задачи.";
+        }
+        else
+        {
+            _tasksToggleLabel.Text = "Фоновые задачи";
+            _tasksToggle.ToolTip = "Показать или скрыть панель фоновых задач";
+        }
         _tasksChevron.Text = IsTasksDrawerOpen ? "▾" : "▴";
         _drawerBorder.Visibility = IsTasksDrawerOpen ? Visibility.Visible : Visibility.Collapsed;
         _tasksHost.Content = TasksContent;
