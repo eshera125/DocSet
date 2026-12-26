@@ -329,6 +329,8 @@ Team mode **не реализуется** сейчас. Архитектура �
 
 «Дешёвый режим совместной работы» (§61) — отдельный research. Кандидаты: лёгкий self-hosted сервер (один exe + PostgreSQL/SQLite **на сервере**), экспорт/импорт объекта с merge. Не Phase 0/1.
 
+**Уточнение от 26.12.2026 ([ADR 0012](adr/0012-stack-evolution-and-local-first-server.md)):** целевое развитие поверх существующего кроссплатформенного `.NET 10`-ядра включает `DocSet.Server` (ASP.NET Core + PostgreSQL + серверное SHA-256 CAS-хранилище) в двух режимах — чисто серверном и Local-First с одновременным локальным/серверным хранением (Server-Authoritative Outbox + дельта SHA-256, без CRDT для актов и нумерации), а также возможный переход к единому Web UI (React/TypeScript) после отдельного MIT Grid POC. Вся новая бизнес-логика должна оставаться строго в `net10.0`-слоях без привязки к WPF. Подробный разбор стеков: [STACK_ARCHITECTURE_RESEARCH_2026.md](STACK_ARCHITECTURE_RESEARCH_2026.md).
+
 ---
 
 ## 8. Legacy-импорт (обзор, подробно — MIGRATION_MAP)
