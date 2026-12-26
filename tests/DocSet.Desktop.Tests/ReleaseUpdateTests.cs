@@ -1,7 +1,9 @@
 using System.IO;
+using System.Reflection;
 using DocSet.Desktop.Updates;
 using DocSet.Desktop.ViewModels;
 using Velopack.Locators;
+using Velopack.Sources;
 using Xunit;
 
 namespace DocSet.Desktop.Tests;
@@ -20,6 +22,9 @@ public sealed class ReleaseUpdateTests
         var source = ReleaseUpdates.ProductionSource();
         Assert.Equal(new Uri(ReleaseUpdates.Repository), source.RepoUri);
         Assert.False(source.Prerelease);
+        var authorization = typeof(GithubSource).GetProperty("Authorization", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        Assert.NotNull(authorization);
+        Assert.Null(authorization!.GetValue(source));
     }
 
     [Fact]
