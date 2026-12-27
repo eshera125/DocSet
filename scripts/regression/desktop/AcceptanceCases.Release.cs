@@ -361,6 +361,10 @@ internal sealed partial class AcceptanceCases
 
     private static void CheckUpdate((Process Process, AutomationElement Main) app)
     {
+        // The published 0.1.4 baseline has a context menu; newer builds expose the menu inline.
+        var legacyMenu = Locate(app.Main, "AppMenuButton", enabled: true, pattern: InvokePattern.Pattern);
+        if (legacyMenu is not null)
+            Invoke(legacyMenu);
         var help = InProcessById(app.Process, "MenuCategoryHelp", ControlType.MenuItem);
         ((ExpandCollapsePattern)help.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
         Invoke(InProcessById(app.Process, "MenuCheckUpdates", ControlType.MenuItem));
