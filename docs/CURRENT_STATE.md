@@ -2,6 +2,10 @@
 
 ## Подготовка 0.1.5 (27.12.2026)
 
+На SHA `e30481f0b9e701e46e4fd1196e56983cd65514a3` [CI 52120578975](https://github.com/eshera125/DocSet/actions/runs/52120578975) подтвердил Windows isolated update, Full Windows, Linux material/AI и Audit; UI-review завершился ошибкой `Sequence contains no matching element` при поиске удалённой `AppMenuButton` в `ReviewStartupAsync`. Подготавливается адаптация UI-review к `TopMenuBar`; её запуск на Windows и полный релизный gate на новом SHA пока не выполнены.
+
+Независимое ревью адаптации отметило: вызов `RaiseEvent` не подтверждает доступность команд пользователю, а `TopMenuBar` скрывается на узком окне; необходимо проверить реальное раскрытие и выбор команд через UI Automation, включая узкую ширину, до релиза.
+
 На SHA `a5939b6fc688725ac292d5417686eb5c06ddbaef` расширенный [CI 52118685403](https://github.com/eshera125/DocSet/actions/runs/52118685403): Full Windows, Linux material/AI и NuGet Audit прошли; Windows isolated update упал при поиске `MenuCategoryHelp` в установленной 0.1.4, где меню сначала открывается кнопкой `AppMenuButton`. UI/E2E/PDF на момент записи продолжались. Подготовлено исправление acceptance-драйвера для старого и нового меню; требуется повторная проверка установки на Windows. Предыдущий Sandbox run `52002726368` на `75fe191` упал с `Timed out waiting for window DocSet`; причина не установлена.
 
 Последний опубликованный релиз — `v0.1.4`. Тег `v0.1.5` указывает на `75fe1917f4566fe99c7fa164fccfbb3ad6eb39d1`, но [release gate 52002726368](https://github.com/eshera125/DocSet/actions/runs/52002726368) на этом SHA не пройден: Full обнаружил два сбоя Desktop-тестов после расширения шкалы шрифта до 16. Машиночитаемый отчёт — артефакт `verification-75fe1917f4566fe99c7fa164fccfbb3ad6eb39d1-1`, `run.json`: `status=failed`, `source.dirty=false`. Отдельная проверка Sandbox на этом SHA выполнялась на SAY-Book; её результат следует проверить в CI.

@@ -131,8 +131,8 @@ internal sealed partial class SliceBenchRunner
 
     private async Task ReviewFeedbackConsentAsync()
     {
-        var menu = FindButton(window, button => Equals(AutomationProperties.GetAutomationId(button), "AppMenuButton"));
-        var feedback = FindMenuItemById(menu.ContextMenu, "MenuHelpFeedback")!;
+        var menu = (Menu)window.FindName("TopMenuBar");
+        var feedback = FindMenuItemById(menu, "MenuHelpFeedback")!;
         _ = window.Dispatcher.InvokeAsync(() => feedback.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
         var dialog = await WaitForDialogAsync("Обратная связь");
         try
@@ -160,12 +160,18 @@ internal sealed partial class SliceBenchRunner
             shell.IsWorkspaceReady && !shell.HasObject && shell.Objects.Count == 0 && shell.Recent.Count == 0 &&
             File.Exists(Path.Combine(options.Workspace, "_library", SqliteLibrary.FileName)), shell.WorkspaceRoot);
 
-        var menu = FindButton(window, button => Equals(AutomationProperties.GetAutomationId(button), "AppMenuButton"));
-        Invoke(menu);
-        await UntilAsync(() => menu.ContextMenu.IsOpen);
-        var categories = menu.ContextMenu.Items.OfType<MenuItem>().ToArray();
+        var menu = (Menu)window.FindName("TopMenuBar");
+        var categories = menu.Items.OfType<MenuItem>().ToArray();
+        bool categoriesOpen = true;
+        foreach (var category in categories)
+        {
+            category.IsSubmenuOpen = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            categoriesOpen &= category.IsSubmenuOpen;
+            category.IsSubmenuOpen = false;
+        }
         string[] expectedCategories = ["Файл", "Правка", "Вид", "Настройки", "Инструменты", "Справка"];
-        var allMenuItems = EnumerateMenuItems(menu.ContextMenu).ToArray();
+        var allMenuItems = EnumerateMenuItems(menu).ToArray();
         bool russianTermsOk = allMenuItems.All(item =>
         {
             string header = item.Header?.ToString() ?? "";
@@ -175,18 +181,17 @@ internal sealed partial class SliceBenchRunner
                    !header.Contains("Compact", StringComparison.OrdinalIgnoreCase);
         });
         Check("Меню содержит 6 категорий, устойчивые идентификаторы и русскую терминологию",
-            categories.Select(item => item.Header?.ToString()).SequenceEqual(expectedCategories) &&
-            FindMenuItemById(menu.ContextMenu, "MenuFileChooseWorkspace") is not null &&
-            FindMenuItemById(menu.ContextMenu, "MenuFileBackupWorkspace")?.Header?.ToString()?.Contains("резервную копию", StringComparison.OrdinalIgnoreCase) == true &&
-            FindMenuItemById(menu.ContextMenu, "MenuEditUndo")?.Header?.ToString() == "Отменить" &&
-            FindMenuItemById(menu.ContextMenu, "MenuEditRedo")?.Header?.ToString() == "Повторить" &&
-            FindMenuItemById(menu.ContextMenu, "MenuDensity25")?.Header?.ToString()?.Contains("Компактный", StringComparison.Ordinal) == true &&
-            FindMenuItemById(menu.ContextMenu, "MenuSettingsAi")?.Header?.ToString() == "Распознавание и ИИ" &&
-            FindMenuItemById(menu.ContextMenu, "MenuToolsAiTesting")?.Header?.ToString() == "Тестирование ИИ…" &&
+            categoriesOpen && categories.Select(item => item.Header?.ToString()).SequenceEqual(expectedCategories) &&
+            FindMenuItemById(menu, "MenuFileChooseWorkspace") is not null &&
+            FindMenuItemById(menu, "MenuFileBackupWorkspace")?.Header?.ToString()?.Contains("резервную копию", StringComparison.OrdinalIgnoreCase) == true &&
+            FindMenuItemById(menu, "MenuEditUndo")?.Header?.ToString() == "Отменить" &&
+            FindMenuItemById(menu, "MenuEditRedo")?.Header?.ToString() == "Повторить" &&
+            FindMenuItemById(menu, "MenuDensity25")?.Header?.ToString()?.Contains("Компактный", StringComparison.Ordinal) == true &&
+            FindMenuItemById(menu, "MenuSettingsAi")?.Header?.ToString() == "Распознавание и ИИ" &&
+            FindMenuItemById(menu, "MenuToolsAiTesting")?.Header?.ToString() == "Тестирование ИИ…" &&
             russianTermsOk &&
             allMenuItems.All(item => !Equals(item.Header, "Технические инструменты")), "");
-        var about = FindMenuItemById(menu.ContextMenu, "MenuHelpAbout")!;
-        menu.ContextMenu.IsOpen = false;
+        var about = FindMenuItemById(menu, "MenuHelpAbout")!;
         _ = window.Dispatcher.InvokeAsync(() => about.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
         var dialog = await WaitForDialogAsync("Просмотр — О программе DocSet");
         var text = ExcelGridController.FindVisualChildren<TextBox>(dialog).Single(box => box.IsVisible).Text.ReplaceLineEndings("\n");
@@ -660,13 +665,10 @@ internal sealed partial class SliceBenchRunner
         await ReviewRecognitionAsync(documents);
         documents.Close();
 
-        var settings = FindButton(window, button => AutomationProperties.GetAutomationId(button) == "AppMenuButton");
+        var settings = (Menu)window.FindName("TopMenuBar");
         async Task<Window> OpenMenuDialog(string menuId, string title)
         {
-            Invoke(settings);
-            await UntilAsync(() => settings.ContextMenu.IsOpen);
-            var item = FindMenuItemById(settings.ContextMenu, menuId)!;
-            settings.ContextMenu.IsOpen = false;
+            var item = FindMenuItemById(settings, menuId)!;
             _ = window.Dispatcher.BeginInvoke(() => item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
             return await WaitForDialogAsync(title);
         }
@@ -911,16 +913,13 @@ internal sealed partial class SliceBenchRunner
         App app = (App)System.Windows.Application.Current;
         window.Width = 1360;
         window.Height = 850;
-        var settingsButton = FindButton(window, button => AutomationProperties.GetAutomationId(button) == "AppMenuButton");
-        Invoke(settingsButton);
-        await UntilAsync(() => settingsButton.ContextMenu.IsOpen);
-        var dark = FindMenuItemById(settingsButton.ContextMenu, "MenuThemeDark")!;
+        var settingsMenu = (Menu)window.FindName("TopMenuBar");
+        var dark = FindMenuItemById(settingsMenu, "MenuThemeDark")!;
         await NavigateUiAsync(ShellSection.Object);
         var objectCombo = ExcelGridController.FindVisualChildren<ComboBox>(window).First(combo => combo.IsVisible);
         var comboChrome = (Border)objectCombo.Template.FindName("ComboChrome", objectCombo);
         Color lightInput = ((SolidColorBrush)comboChrome.Background).Color;
         dark.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        settingsButton.ContextMenu.IsOpen = false;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Color darkSurface = ((SolidColorBrush)app.FindResource("SurfaceBrush")).Color;
         Check("Тёмная тема активируется из меню и сохраняется", ReviewSettings().Theme == UiTheme.Dark, "");
@@ -958,10 +957,7 @@ internal sealed partial class SliceBenchRunner
         window.Height = 850;
 
         // Единый центр настроек (раздел «Внешний вид»)
-        Invoke(settingsButton);
-        await UntilAsync(() => settingsButton.ContextMenu.IsOpen);
-        var appearanceItem = FindMenuItemById(settingsButton.ContextMenu, "MenuSettingsAppearance")!;
-        settingsButton.ContextMenu.IsOpen = false;
+        var appearanceItem = FindMenuItemById(settingsMenu, "MenuSettingsAppearance")!;
         _ = window.Dispatcher.InvokeAsync(() => appearanceItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
         var appearanceDialog = await WaitForDialogAsync("Настройки");
         SaveWindowPng(Path.Combine(ScreensFolder, "74-appearance-dialog.png"), appearanceDialog);
@@ -1397,11 +1393,8 @@ internal sealed partial class SliceBenchRunner
         shell.RefreshAppearanceSummary();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
 
-        var menuBtn = FindButton(window, b => AutomationProperties.GetAutomationId(b) == "AppMenuButton");
-        Invoke(menuBtn);
-        await UntilAsync(() => menuBtn.ContextMenu.IsOpen);
-        var recItem = FindMenuItemById(menuBtn.ContextMenu, "MenuToolsRecognition")!;
-        menuBtn.ContextMenu.IsOpen = false;
+        var topMenu = (Menu)window.FindName("TopMenuBar");
+        var recItem = FindMenuItemById(topMenu, "MenuToolsRecognition")!;
         _ = window.Dispatcher.BeginInvoke(() => recItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
         var recWorkspace = await WaitForDialogAsync("Распознать документы");
         try
