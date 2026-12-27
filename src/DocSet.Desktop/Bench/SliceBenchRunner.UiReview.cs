@@ -1119,7 +1119,7 @@ internal sealed partial class SliceBenchRunner
         Check("Снятие отметок и сброс фильтров скрывают контекстные полосы и сохраняют чистую историю",
             !batchBar.IsVisible && !findBar.IsVisible && !filterBar.IsVisible, "");
 
-        // 6. Проверка всех 16 комбинаций плотности (22/25/30/34) × размера текста (11/12/13/14) на живой таблице
+        // 6. Проверка всех 24 комбинаций плотности и размера текста на живой таблице.
         bool all16Valid = true;
         foreach (double rowHeight in UiSettings.AllowedTableRowHeights)
         {
@@ -1132,11 +1132,11 @@ internal sealed partial class SliceBenchRunner
                 double appliedRow = grid.RowHeight;
                 double appliedHeader = grid.ColumnHeaderHeight;
                 double appliedFont = (double)app.FindResource("FontSizeBase");
-                if (Math.Abs(appliedRow - rowHeight) > 0.1 || Math.Abs(appliedFont - fontSize) > 0.1 || appliedHeader < fontSize + 8)
+                if (Math.Abs(appliedRow - Math.Max(rowHeight, fontSize + 8)) > 0.1 || Math.Abs(appliedFont - fontSize) > 0.1 || appliedHeader < fontSize + 8)
                     all16Valid = false;
             }
         }
-        Check("Все 16 комбинаций плотности (22..34 DIP) × шрифта (11..14 DIP) применяются без обрезания", all16Valid, "");
+        Check("Все 24 комбинации плотности (22..34 DIP) × шрифта (11..16 DIP) применяются с запасом высоты", all16Valid, "");
 
         // Вернуть базовые настройки профиля (System, 25/12 DIP) и раскрыть секции по умолчанию
         actDetails.CollapseAll();
@@ -1266,7 +1266,7 @@ internal sealed partial class SliceBenchRunner
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         await Shot("94-h33-materials-mode2-docs-dark.png");
 
-        // 7. Проверка 16 комбинаций плотности × шрифта на таблице материалов
+        // 7. Проверка 24 комбинаций плотности × шрифта на таблице материалов.
         vm.ShowObjectCommand.Execute(null);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         var matDataGrid = (DataGrid)objectRows.FindName("Grid");
@@ -1279,7 +1279,7 @@ internal sealed partial class SliceBenchRunner
                 UiSettings.Current.BaseFontSize = fontSize;
                 app.ApplyAppearance();
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                if (Math.Abs(matDataGrid.RowHeight - rowHeight) > 0.1 ||
+                if (Math.Abs(matDataGrid.RowHeight - Math.Max(rowHeight, fontSize + 8)) > 0.1 ||
                     Math.Abs((double)app.FindResource("FontSizeBase") - fontSize) > 0.1 ||
                     matDataGrid.ColumnHeaderHeight < fontSize + 8)
                 {
@@ -1287,7 +1287,7 @@ internal sealed partial class SliceBenchRunner
                 }
             }
         }
-        Check("Все 16 комбинаций плотности (22..34 DIP) × шрифта (11..14 DIP) применяются к разделу Материалы без обрезания", mat16Ok, "");
+        Check("Все 24 комбинации плотности (22..34 DIP) × шрифта (11..16 DIP) применяются к разделу Материалы с запасом высоты", mat16Ok, "");
 
         // Вернуть базовые настройки профиля и чистое состояние
         UiSettings.Current.Theme = UiTheme.System;

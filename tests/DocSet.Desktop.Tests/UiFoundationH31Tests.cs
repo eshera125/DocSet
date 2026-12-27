@@ -55,7 +55,7 @@ public sealed class UiFoundationH31Tests
             Assert.Equal(30.0, reloaded.TableRowHeight);
             Assert.True(reloaded.ComfortableRows);
             reloaded.BaseFontSize = 99.0;
-            Assert.Equal(14.0, reloaded.BaseFontSize);
+            Assert.Equal(16.0, reloaded.BaseFontSize);
             reloaded.InspectorWidth = 100.0;
             Assert.Equal(UiSettings.MinInspectorWidth, reloaded.InspectorWidth);
             reloaded.InspectorWidth = 1500.0;

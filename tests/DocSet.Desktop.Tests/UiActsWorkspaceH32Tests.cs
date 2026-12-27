@@ -211,7 +211,7 @@ public sealed class UiActsWorkspaceH32Tests
     }
 
     [Fact]
-    public void All_16_density_and_font_combinations_preserve_non_clipping_table_geometry_and_styles()
+    public void All_density_and_font_combinations_preserve_non_clipping_table_geometry_and_styles()
     {
         RunSta(() =>
         {
@@ -231,15 +231,21 @@ public sealed class UiActsWorkspaceH32Tests
             var comboMinH = cellCombo.Setters.OfType<Setter>().First(s => s.Property == FrameworkElement.MinHeightProperty);
             Assert.Equal(0.0, (double)comboMinH.Value);
 
-            // Проверка всех 16 комбинаций (22, 25, 30, 34 DIP) × (11, 12, 13, 14 DIP)
+            Assert.Equal(22.0, DocSet.Desktop.Resources.Appearance.EffectiveRowHeight(22.0, 14.0));
+            Assert.Equal(23.0, DocSet.Desktop.Resources.Appearance.EffectiveRowHeight(22.0, 15.0));
+            Assert.Equal(24.0, DocSet.Desktop.Resources.Appearance.EffectiveRowHeight(22.0, 16.0));
+            Assert.Equal(34.0, DocSet.Desktop.Resources.Appearance.EffectiveRowHeight(34.0, 16.0));
+
+            // Проверка всех 24 комбинаций плотности и размера шрифта.
             int tested = 0;
             foreach (double rowHeight in UiSettings.AllowedTableRowHeights)
             {
                 foreach (double baseFont in UiSettings.AllowedBaseFontSizes)
                 {
-                    double headerHeight = Math.Max(26, Math.Round(rowHeight + 3));
+                    double effectiveRowHeight = DocSet.Desktop.Resources.Appearance.EffectiveRowHeight(rowHeight, baseFont);
+                    double headerHeight = Math.Max(effectiveRowHeight + 3, baseFont + 14);
                     double smallFont = Math.Max(10, baseFont - 1);
-                    Assert.True(rowHeight >= baseFont + 8,
+                    Assert.True(effectiveRowHeight >= baseFont + 8,
                         $"Строка {rowHeight} DIP слишком тесная для шрифта {baseFont} DIP");
                     Assert.True(headerHeight >= smallFont + 12,
                         $"Заголовок {headerHeight} DIP слишком тесный для шрифта заголовка {smallFont} DIP");
@@ -248,7 +254,7 @@ public sealed class UiActsWorkspaceH32Tests
                     tested++;
                 }
             }
-            Assert.Equal(16, tested);
+            Assert.Equal(24, tested);
         });
     }
 

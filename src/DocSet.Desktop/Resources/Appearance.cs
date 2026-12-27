@@ -46,8 +46,8 @@ internal sealed class Appearance : IDisposable
                 _app.Resources.Remove(key);
         }
 
-        double rowHeight = settings.TableRowHeight;
         double fontSize = settings.BaseFontSize;
+        double rowHeight = EffectiveRowHeight(settings.TableRowHeight, fontSize);
         _app.Resources["GridRowHeight"] = rowHeight;
         _app.Resources["GridHeaderHeight"] = Math.Max(rowHeight + 3.0, fontSize + 14.0);
 
@@ -58,6 +58,9 @@ internal sealed class Appearance : IDisposable
         _app.Resources["FontSizeTitle"] = fontSize + 4.0;
         _app.Resources["FontSizeHeroTitle"] = fontSize + 9.0;
     }
+
+    internal static double EffectiveRowHeight(double requestedHeight, double fontSize) =>
+        Math.Max(requestedHeight, fontSize + 8.0);
 
     private static Brush ContrastBrush(string key) => key switch
     {
