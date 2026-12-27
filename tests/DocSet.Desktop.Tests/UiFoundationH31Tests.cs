@@ -28,6 +28,8 @@ public sealed class UiFoundationH31Tests
             Assert.True(settings.InspectorCollapsed);
             Assert.False(settings.BackgroundPanelExpanded);
             Assert.Contains("Компактный", settings.FormatAppearanceSummary(), StringComparison.Ordinal);
+            Assert.Contains("12 DIP", settings.FormatAppearanceSummary(), StringComparison.Ordinal);
+            Assert.DoesNotContain("пт", settings.FormatAppearanceSummary(), StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Compact", settings.FormatAppearanceSummary(), StringComparison.OrdinalIgnoreCase);
 
             // Независимые изменения каждой оси
@@ -142,14 +144,94 @@ public sealed class UiFoundationH31Tests
         Assert.True(shell.IsSidebarCompact);
         Assert.False(shell.ShowSidebarToggle);
         Assert.False(shell.IsVeryNarrowWindow);
+        Assert.True(shell.IsCompactMenu);
 
         shell.SetWindowWidth(520);
         Assert.True(shell.IsVeryNarrowWindow);
+        Assert.True(shell.IsCompactMenu);
+
+        shell.SetWindowWidth(960);
+        Assert.False(shell.IsVeryNarrowWindow);
+        Assert.False(shell.IsCompactMenu);
+
+        UiSettings.Current.BaseFontSize = 16.0;
+        shell.RefreshAppearanceSummary();
+        Assert.True(shell.IsCompactMenu);
+
+        UiSettings.Current.BaseFontSize = UiSettings.DefaultBaseFontSize;
+        shell.RefreshAppearanceSummary();
+        Assert.False(shell.IsCompactMenu);
 
         shell.SetWindowWidth(1280);
         Assert.False(shell.IsVeryNarrowWindow);
+        Assert.False(shell.IsCompactMenu);
         Assert.True(shell.ShowSidebarToggle);
     });
+
+    [Fact]
+    public void MainWindow_switches_TopMenuBar_into_compact_menu_on_narrow_width_and_uses_DIP_font_labels() => DesktopHarness.Sta(() =>
+    {
+        EnsureWpfResources();
+        var previousConfirmDelete = SectionViewModel.ConfirmDelete;
+        using var harness = new DesktopHarness();
+        harness.Shell.CreateObject("Объект узкого меню", "Адрес");
+        var window = new MainWindow { DataContext = harness.Shell };
+        try
+        {
+            var topMenu = (Menu)window.FindName("TopMenuBar");
+
+            Assert.Equal(Visibility.Visible, topMenu.Visibility);
+            Assert.False(window.IsCompactMenuMode);
+            Assert.Equal(6, topMenu.Items.OfType<MenuItem>().Count());
+
+            foreach (double size in UiSettings.AllowedBaseFontSizes)
+            {
+                var item = EnumerateMenu(topMenu).Single(m => AutomationProperties.GetAutomationId(m) == $"MenuFont{size:0}");
+                string header = Assert.IsType<string>(item.Header);
+                Assert.Contains($"{size:0} DIP", header, StringComparison.Ordinal);
+                Assert.DoesNotContain("пт", header, StringComparison.OrdinalIgnoreCase);
+            }
+
+            harness.Shell.SetWindowWidth(520);
+            Assert.True(harness.Shell.IsVeryNarrowWindow);
+            Assert.True(harness.Shell.IsCompactMenu);
+            Assert.True(window.IsCompactMenuMode);
+            Assert.Equal(Visibility.Visible, topMenu.Visibility);
+
+            var compactRoot = Assert.Single(topMenu.Items.OfType<MenuItem>());
+            Assert.Equal("CompactMenuButton", AutomationProperties.GetAutomationId(compactRoot));
+            Assert.Equal(6, compactRoot.Items.OfType<MenuItem>().Count());
+
+            UiSettings.Current.BaseFontSize = 15.0;
+            MainWindow.SyncApplicationMenuState(topMenu, UiSettings.Current, harness.Shell);
+            Assert.True(EnumerateMenu(topMenu).Single(m => AutomationProperties.GetAutomationId(m) == "MenuFont15").IsChecked);
+
+            harness.Shell.SetWindowWidth(1280);
+            Assert.False(window.IsCompactMenuMode);
+            Assert.Equal(6, topMenu.Items.OfType<MenuItem>().Count());
+        }
+        finally
+        {
+            window.DataContext = null;
+            window.Close();
+            SectionViewModel.ConfirmDelete = previousConfirmDelete;
+        }
+    });
+
+    private static void EnsureWpfResources()
+    {
+        var app = System.Windows.Application.Current ?? new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        if (app.Resources.MergedDictionaries.Count == 0)
+        {
+            foreach (string file in new[] { "Colors.xaml", "Typography.xaml", "Controls.xaml", "DataGrid.xaml" })
+            {
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri($"/DocSet.Desktop;component/Resources/{file}", UriKind.Relative),
+                });
+            }
+        }
+    }
 
     [Fact]
     public void Design_system_resources_provide_Compact_defaults_and_full_light_dark_key_parity() => DesktopHarness.Sta(() =>

@@ -90,13 +90,13 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
     public static void Until(string description, Func<bool> ready, int seconds = 15) =>
         Wait(description, () => ready() ? description : null, seconds);
 
-    public static AutomationElement Window(Process process, string title, bool native = false) =>
+    public static AutomationElement Window(Process process, string title, bool native = false, int seconds = 15) =>
         Wait($"window {title} (PID {process.Id})", () =>
         {
             if (process.HasExited) throw new InvalidOperationException($"PID {process.Id} exited with {process.ExitCode}.");
             return Windows(process).FirstOrDefault(w => w.Current.Name.StartsWith(title, StringComparison.Ordinal) &&
                 (!native || w.Current.ClassName == "#32770"));
-        });
+        }, seconds);
 
     internal static IEnumerable<AutomationElement> Windows(Process process)
     {
@@ -291,6 +291,38 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
         Until($"closed file dialog {title}", () => !IsWindowVisible(handle));
     }
 
+    public static double WindowDpiScale(AutomationElement window)
+    {
+        int handle = window.Current.NativeWindowHandle;
+        if (handle == 0) return 1.0;
+        try
+        {
+            uint dpi = GetDpiForWindow(handle);
+            return dpi >= 96 ? dpi / 96.0 : 1.0;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return 1.0;
+        }
+    }
+
+    public static void ResizeWindow(AutomationElement window, double width, double height)
+    {
+        var windowPattern = (WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern);
+        if (windowPattern.Current.WindowVisualState != WindowVisualState.Normal)
+        {
+            windowPattern.SetWindowVisualState(WindowVisualState.Normal);
+            Until("window restored to normal state", () => windowPattern.Current.WindowVisualState == WindowVisualState.Normal);
+        }
+        var transform = (TransformPattern)window.GetCurrentPattern(TransformPattern.Pattern);
+        transform.Resize(width, height);
+        Until($"window resized to {width:0}x{height:0}", () =>
+        {
+            var bounds = window.Current.BoundingRectangle;
+            return !bounds.IsEmpty && Math.Abs(bounds.Width - width) <= 24 && Math.Abs(bounds.Height - height) <= 24;
+        });
+    }
+
     public static void Close(Process process, AutomationElement window)
     {
         if (!PostMessage(new nint(window.Current.NativeWindowHandle), 0x0010, 0, 0)) // WM_CLOSE
@@ -311,26 +343,38 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
 
     public void Capture()
     {
-        foreach (var process in _processes.Where(p => !p.HasExited))
+        foreach (var process in _processes)
         {
-            var windows = Windows(process).ToArray();
-            var pickers = windows.Where(w => w.Current.ClassName == "#32770" && w.FindFirst(Descendants,
-                new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
-                    new OrCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "1148"),
-                        new PropertyCondition(AutomationElement.AutomationIdProperty, "1152")))) is not null).ToArray();
-            foreach (var window in windows)
+            try
             {
-                int handle = window.Current.NativeWindowHandle;
-                Trace($"PID {process.Id} window {window.Current.Name} [{window.Current.ClassName}] HWND {handle}");
-                // The shell picker can show filenames outside the fixture, including in its owner's automation tree.
-                if (pickers.Contains(window)) continue;
-                if (pickers.Length == 0)
+                if (process.HasExited) continue;
+                var windows = Windows(process).ToArray();
+                if (windows.Length == 0)
                 {
-                    var tree = window.FindAll(Descendants, Condition.TrueCondition).Cast<AutomationElement>()
-                        .Take(500).Select(e => $"{e.Current.ControlType.ProgrammaticName} {e.Current.AutomationId} {e.Current.Name}");
-                    File.WriteAllLines(Path.Combine(artifacts, $"window-{handle}.txt"), tree);
+                    process.Refresh();
+                    Trace($"PID {process.Id} alive with 0 visible windows (MainWindowHandle={process.MainWindowHandle}, MainWindowTitle='{process.MainWindowTitle}')");
                 }
-                CaptureWindow(window, handle);
+                var pickers = windows.Where(w => w.Current.ClassName == "#32770" && w.FindFirst(Descendants,
+                    new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+                        new OrCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "1148"),
+                            new PropertyCondition(AutomationElement.AutomationIdProperty, "1152")))) is not null).ToArray();
+                foreach (var window in windows)
+                {
+                    int handle = window.Current.NativeWindowHandle;
+                    Trace($"PID {process.Id} window {window.Current.Name} [{window.Current.ClassName}] HWND {handle}");
+                    // The shell picker can show filenames outside the fixture, including in its owner's automation tree.
+                    if (pickers.Contains(window)) continue;
+                    if (pickers.Length == 0)
+                    {
+                        var tree = window.FindAll(Descendants, Condition.TrueCondition).Cast<AutomationElement>()
+                            .Take(500).Select(e => $"{e.Current.ControlType.ProgrammaticName} {e.Current.AutomationId} {e.Current.Name}");
+                        File.WriteAllLines(Path.Combine(artifacts, $"window-{handle}.txt"), tree);
+                    }
+                    CaptureWindow(window, handle);
+                }
+            }
+            catch (InvalidOperationException)
+            {
             }
         }
     }
@@ -381,6 +425,9 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(nint handle);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint hwnd);
 
     [DllImport("user32.dll")]
     private static extern bool PrintWindow(nint handle, nint deviceContext, uint flags);

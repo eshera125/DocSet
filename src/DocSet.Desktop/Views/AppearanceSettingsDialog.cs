@@ -100,16 +100,16 @@ internal static class AppearanceSettingsDialog
         }
         content.Children.Add(Card("2. Плотность таблиц (высота строки, независимо от шрифта)", densityPanel));
 
-        // 3. Размер шрифта (кегль)
+        // 3. Размер шрифта
         var fontPanel = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         foreach (var (value, label, id) in new[]
         {
-            (11.0, "11 пт (мелкий)", "AppearanceFont11"),
-            (12.0, "12 пт (компактный)", "AppearanceFont12"),
-            (13.0, "13 пт (стандартный)", "AppearanceFont13"),
-            (14.0, "14 пт (крупный)", "AppearanceFont14"),
-            (15.0, "15 пт (очень крупный)", "AppearanceFont15"),
-            (16.0, "16 пт (максимальный)", "AppearanceFont16"),
+            (11.0, "11 DIP (мелкий)", "AppearanceFont11"),
+            (12.0, "12 DIP (компактный)", "AppearanceFont12"),
+            (13.0, "13 DIP (стандартный)", "AppearanceFont13"),
+            (14.0, "14 DIP (крупный)", "AppearanceFont14"),
+            (15.0, "15 DIP (очень крупный)", "AppearanceFont15"),
+            (16.0, "16 DIP (максимальный)", "AppearanceFont16"),
         })
         {
             var radio = new RadioButton { GroupName = "AppearanceFont", Content = label, Margin = new Thickness(0, 2, 14, 2) };
@@ -123,7 +123,7 @@ internal static class AppearanceSettingsDialog
             fontButtons.Add((value, radio));
             fontPanel.Children.Add(radio);
         }
-        content.Children.Add(Card("3. Размер шрифта (кегль, независимо от плотности таблиц)", fontPanel));
+        content.Children.Add(Card("3. Размер шрифта (DIP; 12 DIP = 9 пт, 16 DIP = 12 пт)", fontPanel));
 
         // 4. Кнопки на панелях действий
         var toolbarModePanel = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
@@ -146,7 +146,7 @@ internal static class AppearanceSettingsDialog
         }
         content.Children.Add(Card("4. Отображение кнопок на панелях действий", toolbarModePanel));
 
-        // 4. Ширина правого инспектора
+        // 5. Ширина правого инспектора
         var widthContainer = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         var presetRow = new DockPanel();
         DockPanel.SetDock(widthValueLabel, Dock.Right);
@@ -189,7 +189,7 @@ internal static class AppearanceSettingsDialog
         };
         widthHint.SetResourceReference(FrameworkElement.StyleProperty, "MicroCaptionText");
         widthContainer.Children.Add(widthHint);
-        content.Children.Add(Card("4. Ширина правого инспектора", widthContainer));
+        content.Children.Add(Card("5. Ширина правого инспектора", widthContainer));
 
         var resetButton = new Button { Content = "Сбросить к Компактному", HorizontalAlignment = HorizontalAlignment.Left };
         resetButton.SetResourceReference(FrameworkElement.StyleProperty, "ToolbarButton");

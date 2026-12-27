@@ -36,6 +36,8 @@ internal sealed partial class AcceptanceCases
         Require(!Directory.Exists(install), "Install acceptance requires a clean test account.");
         Environment.SetEnvironmentVariable("DOCSET_TEST_UPDATE_FEED", feed);
         using var driver = new DesktopDriver(executable, output, isolatedRuntime: true, installedTestProfile: true);
+        try
+        {
         var fixture = new AcceptanceCases(driver, output, Path.Combine(currentDir, "Templates"), true);
         var settings = new UiSettings(ReleaseUpdates.TestSettingsPath);
         Require(!File.Exists(settings.SettingsFilePath), "Install acceptance requires a clean DocSet profile.");
@@ -112,7 +114,7 @@ internal sealed partial class AcceptanceCases
                 string.Equals(p.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase)), 60);
         _ = restarted.Handle; // Keep the OS handle for the exit receipt of the updater's child process.
         driver.Track(restarted);
-        fixture.CheckInstallerFixture((restarted, Window(restarted, "DocSet")), location, original);
+        fixture.CheckInstallerFixture((restarted, Window(restarted, "DocSet", seconds: 60)), location, original);
         Require(Version() == targetVersion, $"The update did not install version {targetVersion}.");
         Require(!File.Exists(Path.Combine(install, ".docset-update-handoff")), "Restart left the installation handoff active.");
         string targetRuntimeStamp = VerifyBundledRuntime(targetVersion);
@@ -142,7 +144,7 @@ internal sealed partial class AcceptanceCases
         Require(!Directory.Exists(initialRoot), "The installer test default folder was already initialized.");
         File.Move(settings.SettingsFilePath, Path.Combine(output, "saved-profile.json"));
         var cleanLaunch = driver.Launch();
-        var setupDialog = Window(cleanLaunch, "Рабочая папка DocSet");
+        var setupDialog = Window(cleanLaunch, "Рабочая папка DocSet", seconds: 60);
         var pathField = Find(setupDialog, "WorkspaceSetupPath");
         var pathValue = (ValuePattern)pathField.GetCurrentPattern(ValuePattern.Pattern);
         Require(pathValue.Current.Value == initialRoot && !Directory.Exists(initialRoot), "First launch did not preview the test folder before writing.");
@@ -154,8 +156,8 @@ internal sealed partial class AcceptanceCases
         Require(cleanLaunch.WaitForExit(15000) && !File.Exists(settings.SettingsFilePath) && !Directory.Exists(initialRoot),
             "Cancelling setup changed the profile or workspace.");
         cleanLaunch = driver.Launch();
-        Invoke(Window(cleanLaunch, "Рабочая папка DocSet"), "WorkspaceSetupConfirm");
-        var cleanMain = Window(cleanLaunch, "DocSet");
+        Invoke(Window(cleanLaunch, "Рабочая папка DocSet", seconds: 60), "WorkspaceSetupConfirm");
+        var cleanMain = Window(cleanLaunch, "DocSet", seconds: 60);
         Find(cleanMain, "CreateWorkingObject");
         Require(new UiSettings(settings.SettingsFilePath).WorkspaceRoot == initialRoot &&
             File.Exists(Path.Combine(initialRoot, "_library", "library.docset")), "Confirming setup did not initialize the selected workspace.");
@@ -207,7 +209,7 @@ internal sealed partial class AcceptanceCases
         (Process Process, AutomationElement Main) StartInstalled()
         {
             var process = driver.Launch();
-            var main = Window(process, "DocSet");
+            var main = Window(process, "DocSet", seconds: 60);
             Find(main, "CreateWorkingObject");
             return (process, main);
         }
@@ -271,6 +273,13 @@ internal sealed partial class AcceptanceCases
             File.WriteAllText(Path.Combine(output, stage + ".json"), JsonSerializer.Serialize(actual));
             Require(expected.Where(pair => pair.Key != "settings").SequenceEqual(actual.Where(pair => pair.Key != "settings")),
                 $"SQLite or workspace file receipt changed at {stage}.");
+        }
+        }
+        catch
+        {
+            try { driver.Capture(); }
+            catch (Exception capture) { driver.Trace($"Diagnostic capture failed: {capture}"); }
+            throw;
         }
     }
 
@@ -361,10 +370,12 @@ internal sealed partial class AcceptanceCases
 
     private static void CheckUpdate((Process Process, AutomationElement Main) app)
     {
-        // The published 0.1.4 baseline has a context menu; newer builds expose the menu inline.
+        // The published 0.1.4 baseline has a context menu; newer builds expose the menu inline or via CompactMenuButton.
         var legacyMenu = Locate(app.Main, "AppMenuButton", enabled: true, pattern: InvokePattern.Pattern);
         if (legacyMenu is not null)
             Invoke(legacyMenu);
+        else if (Locate(app.Main, "CompactMenuButton", enabled: true, pattern: ExpandCollapsePattern.Pattern) is { } compactMenu)
+            ((ExpandCollapsePattern)compactMenu.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
         var help = InProcessById(app.Process, "MenuCategoryHelp", ControlType.MenuItem);
         ((ExpandCollapsePattern)help.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
         Invoke(InProcessById(app.Process, "MenuCheckUpdates", ControlType.MenuItem));

@@ -311,12 +311,12 @@ internal static class SettingsCenterWindow
             var fontPanel = new WrapPanel();
             foreach (var (value, label, id) in new[]
             {
-                (11.0, "11 пт (мелкий)", "AppearanceFont11"),
-                (12.0, "12 пт (компактный)", "AppearanceFont12"),
-                (13.0, "13 пт (стандартный)", "AppearanceFont13"),
-                (14.0, "14 пт (крупный)", "AppearanceFont14"),
-                (15.0, "15 пт (очень крупный)", "AppearanceFont15"),
-                (16.0, "16 пт (максимальный)", "AppearanceFont16"),
+                (11.0, "11 DIP (мелкий)", "AppearanceFont11"),
+                (12.0, "12 DIP (компактный)", "AppearanceFont12"),
+                (13.0, "13 DIP (стандартный)", "AppearanceFont13"),
+                (14.0, "14 DIP (крупный)", "AppearanceFont14"),
+                (15.0, "15 DIP (очень крупный)", "AppearanceFont15"),
+                (16.0, "16 DIP (максимальный)", "AppearanceFont16"),
             })
             {
                 var radio = new RadioButton { GroupName = "AppearanceFont", Content = label, Margin = new Thickness(0, 2, 14, 2) };
@@ -326,13 +326,13 @@ internal static class SettingsCenterWindow
                     if (syncing) return;
                     settings.BaseFontSize = value;
                     actions.ApplyAppearance();
-                    footerStatus.Text = $"Размер шрифта (кегль): {value:0} пт.";
+                    footerStatus.Text = $"Размер шрифта: {value:0} DIP.";
                 };
                 fontButtons.Add((value, radio));
                 fontPanel.Children.Add(radio);
             }
-            AddCard(appearance, "3. Размер шрифта (кегль)",
-                "Применяется к таблицам, формам и диалогам независимо от высоты строк.",
+            AddCard(appearance, "3. Размер шрифта",
+                "Размер шрифта в DIP (12 DIP = 9 пт, 16 DIP = 12 пт). Применяется к таблицам, формам и диалогам независимо от высоты строк.",
                 fontPanel, "шрифт кегль пт размер текста типографика dip", "SettingsAppearanceFontCard");
 
             var toolbarModePanel = new WrapPanel();
@@ -388,7 +388,7 @@ internal static class SettingsCenterWindow
                 actions.ApplyAppearance();
             };
             widthStack.Children.Add(widthSlider);
-            AddCard(appearance, "4. Ширина правого инспектора",
+            AddCard(appearance, "5. Ширина правого инспектора",
                 "Также меняется перетаскиванием разделителя мышью и сохраняется между запусками.",
                 widthStack, "ширина правого инспектора разделитель", "SettingsAppearanceWidthCard");
 

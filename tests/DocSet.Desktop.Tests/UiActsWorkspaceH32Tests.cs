@@ -236,7 +236,12 @@ public sealed class UiActsWorkspaceH32Tests
             Assert.Equal(24.0, DocSet.Desktop.Resources.Appearance.EffectiveRowHeight(22.0, 16.0));
             Assert.Equal(34.0, DocSet.Desktop.Resources.Appearance.EffectiveRowHeight(34.0, 16.0));
 
-            // Проверка всех 24 комбинаций плотности и размера шрифта.
+            var typography = (ResourceDictionary)System.Windows.Application.LoadComponent(
+                new Uri("/DocSet.Desktop;component/Resources/Typography.xaml", UriKind.Relative));
+            var uiFont = Assert.IsType<System.Windows.Media.FontFamily>(typography["UiFont"]);
+            var cellTextStyle = Assert.IsType<Style>(dict["CellText"]);
+
+            // Проверка всех 24 комбинаций плотности и размера шрифта, включая фактическое измерение WPF TextBlock.
             int tested = 0;
             foreach (double rowHeight in UiSettings.AllowedTableRowHeights)
             {
@@ -251,6 +256,17 @@ public sealed class UiActsWorkspaceH32Tests
                         $"Заголовок {headerHeight} DIP слишком тесный для шрифта заголовка {smallFont} DIP");
                     Assert.True(rowHeight >= (double)checkHeight.Value + 6,
                         $"Флажок {checkHeight.Value} DIP не имеет запаса в строке {rowHeight} DIP");
+
+                    var sample = new TextBlock
+                    {
+                        Style = cellTextStyle,
+                        FontFamily = uiFont,
+                        FontSize = baseFont,
+                        Text = "ЙуЩрДг123 — Проверка высоты строки",
+                    };
+                    sample.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    Assert.True(sample.DesiredSize.Height > baseFont && sample.DesiredSize.Height <= effectiveRowHeight - 1.0,
+                        $"Текст {baseFont} DIP (высота {sample.DesiredSize.Height:0.##} DIP) обрезается в строке {effectiveRowHeight} DIP");
                     tested++;
                 }
             }

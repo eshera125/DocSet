@@ -238,8 +238,7 @@
                     </StackPanel>
                     <Menu x:Name="TopMenuBar" Style="{StaticResource TopBarMenu}" Margin="0,0,8,0"
                           AutomationProperties.AutomationId="ApplicationMenu"
-                          MenuItem.SubmenuOpened="OnTopMenuSubmenuOpened"
-                          Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}">
+                          MenuItem.SubmenuOpened="OnTopMenuSubmenuOpened">
                         <!-- 1. Файл -->
                         <MenuItem x:Name="MenuCategoryFile" Header="Файл" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryFile">
                             <MenuItem x:Name="MenuFileCreateConstruction" Header="Создать строительство…"
@@ -307,18 +306,18 @@
                                 <MenuItem x:Name="MenuDensity34" Header="Увеличенный (34 DIP)" Tag="34"
                                           AutomationProperties.AutomationId="MenuDensity34" Click="OnTableRowHeight" IsCheckable="True" />
                             </MenuItem>
-                            <MenuItem x:Name="MenuViewFontSize" Header="Размер шрифта (кегль)" AutomationProperties.AutomationId="MenuViewFontSize">
-                                <MenuItem x:Name="MenuFont11" Header="11 пт (мелкий)" Tag="11"
+                            <MenuItem x:Name="MenuViewFontSize" Header="Размер шрифта" AutomationProperties.AutomationId="MenuViewFontSize">
+                                <MenuItem x:Name="MenuFont11" Header="11 DIP (мелкий)" Tag="11"
                                           AutomationProperties.AutomationId="MenuFont11" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont12" Header="12 пт (компактный)" Tag="12"
+                                <MenuItem x:Name="MenuFont12" Header="12 DIP (компактный)" Tag="12"
                                           AutomationProperties.AutomationId="MenuFont12" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont13" Header="13 пт (стандартный)" Tag="13"
+                                <MenuItem x:Name="MenuFont13" Header="13 DIP (стандартный)" Tag="13"
                                           AutomationProperties.AutomationId="MenuFont13" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont14" Header="14 пт (крупный)" Tag="14"
+                                <MenuItem x:Name="MenuFont14" Header="14 DIP (крупный)" Tag="14"
                                           AutomationProperties.AutomationId="MenuFont14" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont15" Header="15 пт (очень крупный)" Tag="15"
+                                <MenuItem x:Name="MenuFont15" Header="15 DIP (очень крупный)" Tag="15"
                                           AutomationProperties.AutomationId="MenuFont15" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont16" Header="16 пт (максимальный)" Tag="16"
+                                <MenuItem x:Name="MenuFont16" Header="16 DIP (максимальный)" Tag="16"
                                           AutomationProperties.AutomationId="MenuFont16" Click="OnBaseFontSize" IsCheckable="True" />
                             </MenuItem>
                             <Separator />

@@ -117,7 +117,7 @@ public sealed class UiSettings
         set => TableRowHeight = value ? 34.0 : DefaultTableRowHeight;
     }
 
-    /// <summary>Независимый размер основного текста (в DIP): 11, 12 (Компактный), 13 или 14.</summary>
+    /// <summary>Независимый размер основного текста (в DIP): 11, 12 (Компактный), 13, 14, 15 или 16.</summary>
     public double BaseFontSize
     {
         get => NormalizeBaseFontSize(_data.BaseFontSize ?? DefaultBaseFontSize);
@@ -225,7 +225,7 @@ public sealed class UiSettings
     }
 
     public string FormatAppearanceSummary() =>
-        $"{DensityLabel(TableRowHeight)} · {TableRowHeight:0} DIP · {BaseFontSize:0} пт";
+        $"{DensityLabel(TableRowHeight)} · {TableRowHeight:0} DIP · {BaseFontSize:0} DIP";
 
     public static double NormalizeTableRowHeight(double value)
     {

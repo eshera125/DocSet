@@ -132,9 +132,7 @@ internal sealed partial class SliceBenchRunner
     private async Task ReviewFeedbackConsentAsync()
     {
         var menu = (Menu)window.FindName("TopMenuBar");
-        var feedback = FindMenuItemById(menu, "MenuHelpFeedback")!;
-        _ = window.Dispatcher.InvokeAsync(() => feedback.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
-        var dialog = await WaitForDialogAsync("Обратная связь");
+        var dialog = await OpenTopMenuDialogAsync(menu, "Обратная связь", "MenuCategoryHelp", "MenuHelpFeedback");
         try
         {
             var content = (FrameworkElement)dialog.Content;
@@ -161,14 +159,20 @@ internal sealed partial class SliceBenchRunner
             File.Exists(Path.Combine(options.Workspace, "_library", SqliteLibrary.FileName)), shell.WorkspaceRoot);
 
         var menu = (Menu)window.FindName("TopMenuBar");
+        window.UpdateLayout();
+        var windowBounds = new Rect(window.RenderSize);
         var categories = menu.Items.OfType<MenuItem>().ToArray();
-        bool categoriesOpen = true;
+        bool categoriesOpen = menu.IsVisible && !window.IsCompactMenuMode && categories.Length == 6;
         foreach (var category in categories)
         {
-            category.IsSubmenuOpen = true;
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var bounds = category.TransformToAncestor(window).TransformBounds(new Rect(category.RenderSize));
+            categoriesOpen &= category.IsVisible && !bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0 && windowBounds.Contains(bounds);
+            var expand = (IExpandCollapseProvider)new MenuItemAutomationPeer(category).GetPattern(PatternInterface.ExpandCollapse)!;
+            expand.Expand();
+            await UntilAsync(() => category.IsSubmenuOpen);
             categoriesOpen &= category.IsSubmenuOpen;
-            category.IsSubmenuOpen = false;
+            expand.Collapse();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         }
         string[] expectedCategories = ["Файл", "Правка", "Вид", "Настройки", "Инструменты", "Справка"];
         var allMenuItems = EnumerateMenuItems(menu).ToArray();
@@ -180,8 +184,15 @@ internal sealed partial class SliceBenchRunner
                    !header.Contains("Redo", StringComparison.OrdinalIgnoreCase) &&
                    !header.Contains("Compact", StringComparison.OrdinalIgnoreCase);
         });
-        Check("Меню содержит 6 категорий, устойчивые идентификаторы и русскую терминологию",
-            categoriesOpen && categories.Select(item => item.Header?.ToString()).SequenceEqual(expectedCategories) &&
+        bool fontLabelsDip = UiSettings.AllowedBaseFontSizes.All(size =>
+        {
+            var item = FindMenuItemById(menu, $"MenuFont{size:0}");
+            string header = item?.Header?.ToString() ?? "";
+            return header.Contains($"{size:0} DIP", StringComparison.Ordinal) &&
+                   !header.Contains("пт", StringComparison.OrdinalIgnoreCase);
+        });
+        Check("Меню содержит 6 категорий, устойчивые идентификаторы, DIP-подписи шрифта и русскую терминологию",
+            categoriesOpen && fontLabelsDip && categories.Select(item => item.Header?.ToString()).SequenceEqual(expectedCategories) &&
             FindMenuItemById(menu, "MenuFileChooseWorkspace") is not null &&
             FindMenuItemById(menu, "MenuFileBackupWorkspace")?.Header?.ToString()?.Contains("резервную копию", StringComparison.OrdinalIgnoreCase) == true &&
             FindMenuItemById(menu, "MenuEditUndo")?.Header?.ToString() == "Отменить" &&
@@ -191,9 +202,7 @@ internal sealed partial class SliceBenchRunner
             FindMenuItemById(menu, "MenuToolsAiTesting")?.Header?.ToString() == "Тестирование ИИ…" &&
             russianTermsOk &&
             allMenuItems.All(item => !Equals(item.Header, "Технические инструменты")), "");
-        var about = FindMenuItemById(menu, "MenuHelpAbout")!;
-        _ = window.Dispatcher.InvokeAsync(() => about.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
-        var dialog = await WaitForDialogAsync("Просмотр — О программе DocSet");
+        var dialog = await OpenTopMenuDialogAsync(menu, "Просмотр — О программе DocSet", "MenuCategoryHelp", "MenuHelpAbout");
         var text = ExcelGridController.FindVisualChildren<TextBox>(dialog).Single(box => box.IsVisible).Text.ReplaceLineEndings("\n");
         var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         var revision = version?.Split('+', 2).ElementAtOrDefault(1);
@@ -205,6 +214,122 @@ internal sealed partial class SliceBenchRunner
             text.Contains(Path.Combine(shell.WorkspaceRoot, "_library", SqliteLibrary.FileName), StringComparison.OrdinalIgnoreCase), "");
         Invoke(FindButton(dialog, button => Equals(button.Content, "Закрыть")));
         await UntilAsync(() => !dialog.IsVisible);
+
+        // Проверка доступности команд верхнего меню в узком окне (680 и 460 DIP) через UI Automation.
+        double previousWidth = window.Width;
+        bool narrowMenuOk = true;
+        try
+        {
+            foreach (double narrowWidth in new[] { 680.0, 460.0 })
+            {
+                window.Width = narrowWidth;
+                window.UpdateLayout();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var narrowBounds = new Rect(window.RenderSize);
+                var compactRoot = menu.Items.OfType<MenuItem>()
+                    .SingleOrDefault(item => Equals(AutomationProperties.GetAutomationId(item), "CompactMenuButton"));
+                bool rootVisible = shell.IsVeryNarrowWindow && shell.IsCompactMenu && window.IsCompactMenuMode &&
+                    menu.IsVisible && compactRoot is { IsVisible: true };
+                if (rootVisible)
+                {
+                    var rootRect = compactRoot!.TransformToAncestor(window).TransformBounds(new Rect(compactRoot.RenderSize));
+                    rootVisible &= !rootRect.IsEmpty && rootRect.Width > 0 && rootRect.Height > 0 && narrowBounds.Contains(rootRect);
+                }
+                var narrowAbout = await OpenTopMenuDialogAsync(menu, "Просмотр — О программе DocSet", "MenuCategoryHelp", "MenuHelpAbout");
+                narrowMenuOk &= rootVisible && narrowAbout.IsVisible;
+                Invoke(FindButton(narrowAbout, button => Equals(button.Content, "Закрыть")));
+                await UntilAsync(() => !narrowAbout.IsVisible);
+            }
+        }
+        finally
+        {
+            window.Width = previousWidth;
+            window.UpdateLayout();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
+        Check("В узком окне (680 и 460 DIP) команды верхнего меню доступны через UI Automation и восстанавливаются при расширении",
+            narrowMenuOk && !window.IsCompactMenuMode && menu.Items.OfType<MenuItem>().Count() == 6, "");
+    }
+
+    private async Task<MenuItem> ExpandTopMenuPathAsync(Menu topMenu, params string[] pathIds)
+    {
+        window.UpdateLayout();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if (!topMenu.IsVisible)
+            throw new InvalidOperationException("Верхнее меню TopMenuBar скрыто.");
+        ItemsControl current = topMenu;
+        if (window.IsCompactMenuMode)
+        {
+            var compactRoot = topMenu.Items.OfType<MenuItem>()
+                .Single(item => Equals(AutomationProperties.GetAutomationId(item), "CompactMenuButton"));
+            await UntilAsync(() => compactRoot.IsVisible);
+            ((IExpandCollapseProvider)new MenuItemAutomationPeer(compactRoot).GetPattern(PatternInterface.ExpandCollapse)!).Expand();
+            await UntilAsync(() => compactRoot.IsSubmenuOpen);
+            current = compactRoot;
+        }
+        for (int i = 0; i < pathIds.Length - 1; i++)
+        {
+            var parent = current.Items.OfType<MenuItem>()
+                .Single(item => Equals(AutomationProperties.GetAutomationId(item), pathIds[i]));
+            await UntilAsync(() => parent.IsVisible);
+            ((IExpandCollapseProvider)new MenuItemAutomationPeer(parent).GetPattern(PatternInterface.ExpandCollapse)!).Expand();
+            await UntilAsync(() => parent.IsSubmenuOpen);
+            current = parent;
+        }
+        var target = current.Items.OfType<MenuItem>()
+            .Single(item => Equals(AutomationProperties.GetAutomationId(item), pathIds[^1]));
+        await UntilAsync(() => target.IsVisible && target.IsEnabled);
+        return target;
+    }
+
+    private async Task InvokeTopMenuCommandAsync(Menu topMenu, params string[] pathIds)
+    {
+        var target = await ExpandTopMenuPathAsync(topMenu, pathIds);
+        var peer = new MenuItemAutomationPeer(target);
+        if (peer.GetPattern(PatternInterface.Invoke) is IInvokeProvider invoke)
+            invoke.Invoke();
+        else if (peer.GetPattern(PatternInterface.Toggle) is IToggleProvider toggle)
+            toggle.Toggle();
+        else
+            throw new InvalidOperationException($"Пункт меню {pathIds[^1]} не поддерживает Invoke/Toggle.");
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+    }
+
+    private async Task<Window> OpenTopMenuDialogAsync(Menu topMenu, string title, params string[] pathIds)
+    {
+        var target = await ExpandTopMenuPathAsync(topMenu, pathIds);
+        var peer = new MenuItemAutomationPeer(target);
+        var invoke = (IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)!;
+        _ = window.Dispatcher.InvokeAsync(() => invoke.Invoke());
+        return await WaitForDialogAsync(title);
+    }
+
+    private static bool VisibleGridCellsFit(DataGrid grid)
+    {
+        grid.UpdateLayout();
+        var cells = ExcelGridController.FindVisualChildren<DataGridCell>(grid)
+            .Where(cell => cell.IsVisible && cell.ActualHeight > 0)
+            .Take(24)
+            .ToArray();
+        if (cells.Length == 0) return grid.Items.Count == 0;
+        var probe = new TextBlock { TextWrapping = TextWrapping.NoWrap };
+        foreach (var cell in cells)
+        {
+            foreach (var text in ExcelGridController.FindVisualChildren<TextBlock>(cell).Where(t => t.IsVisible && !string.IsNullOrEmpty(t.Text)))
+            {
+                probe.FontFamily = text.FontFamily;
+                probe.FontSize = text.FontSize;
+                probe.FontWeight = text.FontWeight;
+                probe.FontStyle = text.FontStyle;
+                probe.Padding = text.Padding;
+                probe.Text = text.Text;
+                TextOptions.SetTextFormattingMode(probe, TextOptions.GetTextFormattingMode(text));
+                probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (probe.DesiredSize.Height > cell.ActualHeight + 0.5)
+                    return false;
+            }
+        }
+        return true;
     }
 
     private static IEnumerable<MenuItem> EnumerateMenuItems(ItemsControl root)
@@ -666,14 +791,10 @@ internal sealed partial class SliceBenchRunner
         documents.Close();
 
         var settings = (Menu)window.FindName("TopMenuBar");
-        async Task<Window> OpenMenuDialog(string menuId, string title)
-        {
-            var item = FindMenuItemById(settings, menuId)!;
-            _ = window.Dispatcher.BeginInvoke(() => item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
-            return await WaitForDialogAsync(title);
-        }
+        Task<Window> OpenMenuDialog(string categoryId, string menuId, string title)
+            => OpenTopMenuDialogAsync(settings, title, categoryId, menuId);
 
-        var trash = await OpenMenuDialog("MenuToolsTrash", "Корзина");
+        var trash = await OpenMenuDialog("MenuCategoryTools", "MenuToolsTrash", "Корзина");
         var tabs = ExcelGridController.FindVisualChildren<TabControl>(trash).Single();
         Check("Корзина показывает отдельные вкладки объекта и библиотеки", tabs.Items.Count == 2, "");
         trash.Close();
@@ -682,7 +803,7 @@ internal sealed partial class SliceBenchRunner
         string source = Path.Combine(options.Workspace, "Бесхозная синтетическая копия.txt");
         File.WriteAllText(source, "Байты для проверки экрана очистки");
         var orphan = session.Files.Import(source, session.Location.Folder);
-        var storage = await OpenMenuDialog("MenuToolsStorageReport", "Состояние файлового хранилища");
+        var storage = await OpenMenuDialog("MenuCategoryTools", "MenuToolsStorageReport", "Состояние файлового хранилища");
         var candidates = FindButton(storage, button => Equals(button.Content, "Кандидаты на очистку…"));
         Check("Панель состояния ожидает явного пересчёта", !candidates.IsEnabled, "");
         Invoke(FindButton(storage, button => Equals(button.Content, "Пересчитать")));
@@ -914,13 +1035,11 @@ internal sealed partial class SliceBenchRunner
         window.Width = 1360;
         window.Height = 850;
         var settingsMenu = (Menu)window.FindName("TopMenuBar");
-        var dark = FindMenuItemById(settingsMenu, "MenuThemeDark")!;
         await NavigateUiAsync(ShellSection.Object);
         var objectCombo = ExcelGridController.FindVisualChildren<ComboBox>(window).First(combo => combo.IsVisible);
         var comboChrome = (Border)objectCombo.Template.FindName("ComboChrome", objectCombo);
         Color lightInput = ((SolidColorBrush)comboChrome.Background).Color;
-        dark.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await InvokeTopMenuCommandAsync(settingsMenu, "MenuCategoryView", "MenuViewTheme", "MenuThemeDark");
         Color darkSurface = ((SolidColorBrush)app.FindResource("SurfaceBrush")).Color;
         Check("Тёмная тема активируется из меню и сохраняется", ReviewSettings().Theme == UiTheme.Dark, "");
         Color darkInput = ((SolidColorBrush)app.FindResource("InputBackgroundBrush")).Color;
@@ -955,11 +1074,11 @@ internal sealed partial class SliceBenchRunner
         await Shot("76-dark-680-Acts.png");
         window.Width = 1360;
         window.Height = 850;
+        window.UpdateLayout();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
 
         // Единый центр настроек (раздел «Внешний вид»)
-        var appearanceItem = FindMenuItemById(settingsMenu, "MenuSettingsAppearance")!;
-        _ = window.Dispatcher.InvokeAsync(() => appearanceItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
-        var appearanceDialog = await WaitForDialogAsync("Настройки");
+        var appearanceDialog = await OpenTopMenuDialogAsync(settingsMenu, "Настройки", "MenuCategorySettings", "MenuSettingsAppearance");
         SaveWindowPng(Path.Combine(ScreensFolder, "74-appearance-dialog.png"), appearanceDialog);
         var radios = ExcelGridController.FindVisualChildren<RadioButton>(appearanceDialog)
             .ToDictionary(AutomationProperties.GetAutomationId);
@@ -1128,7 +1247,7 @@ internal sealed partial class SliceBenchRunner
                 double appliedRow = grid.RowHeight;
                 double appliedHeader = grid.ColumnHeaderHeight;
                 double appliedFont = (double)app.FindResource("FontSizeBase");
-                if (Math.Abs(appliedRow - Math.Max(rowHeight, fontSize + 8)) > 0.1 || Math.Abs(appliedFont - fontSize) > 0.1 || appliedHeader < fontSize + 8)
+                if (Math.Abs(appliedRow - Math.Max(rowHeight, fontSize + 8)) > 0.1 || Math.Abs(appliedFont - fontSize) > 0.1 || appliedHeader < fontSize + 8 || !VisibleGridCellsFit(grid))
                     all16Valid = false;
             }
         }
@@ -1277,7 +1396,8 @@ internal sealed partial class SliceBenchRunner
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                 if (Math.Abs(matDataGrid.RowHeight - Math.Max(rowHeight, fontSize + 8)) > 0.1 ||
                     Math.Abs((double)app.FindResource("FontSizeBase") - fontSize) > 0.1 ||
-                    matDataGrid.ColumnHeaderHeight < fontSize + 8)
+                    matDataGrid.ColumnHeaderHeight < fontSize + 8 ||
+                    !VisibleGridCellsFit(matDataGrid))
                 {
                     mat16Ok = false;
                 }
@@ -1394,9 +1514,7 @@ internal sealed partial class SliceBenchRunner
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
 
         var topMenu = (Menu)window.FindName("TopMenuBar");
-        var recItem = FindMenuItemById(topMenu, "MenuToolsRecognition")!;
-        _ = window.Dispatcher.BeginInvoke(() => recItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
-        var recWorkspace = await WaitForDialogAsync("Распознать документы");
+        var recWorkspace = await OpenTopMenuDialogAsync(topMenu, "Распознать документы", "MenuCategoryTools", "MenuToolsRecognition");
         try
         {
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);

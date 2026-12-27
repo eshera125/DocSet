@@ -183,6 +183,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
     {
         var desktop = Start();
         var main = desktop.Main;
+        VerifyTopMenuAccessibilityInNarrowWindow(desktop);
         Invoke(main, "CreateWorkingObject");
         var dialog = Window(desktop.Process, "Новое строительство");
         Value(dialog, "name", "Synthetic site");
@@ -261,6 +262,65 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             "Saved organization or representative is missing.");
         Require(document.Number == "QA-101" && document.FilePath is not null &&
             Hash(Path.Combine(location.Folder, document.FilePath)) == Hash(original), "The PDF bytes stored for the object differ.");
+    }
+
+    private static void VerifyTopMenuAccessibilityInNarrowWindow((Process Process, AutomationElement Main) desktop)
+    {
+        var windowPattern = (WindowPattern)desktop.Main.GetCurrentPattern(WindowPattern.Pattern);
+        var initialState = windowPattern.Current.WindowVisualState;
+        var initialBounds = desktop.Main.Current.BoundingRectangle;
+        double scale = WindowDpiScale(desktop.Main);
+        bool failed = false;
+        try
+        {
+            foreach (var (widthDip, heightDip) in new[] { (680.0, 520.0), (460.0, 480.0) })
+            {
+                double targetWidth = Math.Round(widthDip * scale);
+                double maxHeight = !initialBounds.IsEmpty && initialBounds.Height > 0
+                    ? initialBounds.Height
+                    : Math.Round(heightDip * scale);
+                double minHeight = Math.Round(360.0 * scale);
+                double targetHeight = Math.Max(minHeight, Math.Min(Math.Round(heightDip * scale), maxHeight));
+                ResizeWindow(desktop.Main, targetWidth, targetHeight);
+                var compactMenu = InProcessById(desktop.Process, "CompactMenuButton", ControlType.MenuItem);
+                var menuBounds = compactMenu.Current.BoundingRectangle;
+                var winBounds = desktop.Main.Current.BoundingRectangle;
+                Require(!menuBounds.IsEmpty && menuBounds.Width > 0 && menuBounds.Height > 0 &&
+                        menuBounds.Left >= winBounds.Left - 2 && menuBounds.Right <= winBounds.Right + 2,
+                    $"CompactMenuButton is clipped or offscreen at {widthDip:0}x{heightDip:0} DIP ({targetWidth:0}x{targetHeight:0} px).");
+                ((ExpandCollapsePattern)compactMenu.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+                var help = InProcessById(desktop.Process, "MenuCategoryHelp", ControlType.MenuItem);
+                ((ExpandCollapsePattern)help.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+                Invoke(InProcessById(desktop.Process, "MenuHelpAbout", ControlType.MenuItem));
+                var about = Window(desktop.Process, "Просмотр — О программе DocSet");
+                Invoke(about, "Закрыть", byName: true);
+                Until("about dialog closed from narrow menu", () =>
+                    DesktopDriver.Windows(desktop.Process).All(w => !w.Current.Name.StartsWith("Просмотр — О программе DocSet", StringComparison.Ordinal)));
+            }
+        }
+        catch
+        {
+            failed = true;
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                if (initialState == WindowVisualState.Maximized)
+                {
+                    windowPattern.SetWindowVisualState(WindowVisualState.Maximized);
+                    Until("window restored to maximized", () => windowPattern.Current.WindowVisualState == WindowVisualState.Maximized);
+                }
+                else if (!initialBounds.IsEmpty && initialBounds.Width > 0 && initialBounds.Height > 0)
+                {
+                    ResizeWindow(desktop.Main, initialBounds.Width, initialBounds.Height);
+                }
+            }
+            catch when (failed)
+            {
+            }
+        }
     }
 
     private static void OpenActEditor(AutomationElement main)
