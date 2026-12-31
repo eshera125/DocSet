@@ -12,6 +12,33 @@ namespace DocSet.Desktop.Tests;
 
 public sealed class UiFoundationH31Tests
 {
+    [Fact]
+    public void People_split_survives_resize_and_compact_switch() => DesktopHarness.Sta(() =>
+    {
+        EnsureWpfResources();
+        var view = new PeopleView();
+        void Layout(double width)
+        {
+            view.Measure(new Size(width, 700));
+            view.Arrange(new Rect(0, 0, width, 700));
+            view.UpdateLayout();
+        }
+        Layout(900);
+        var people = (RowDefinition)view.FindName("PeopleRow");
+        var assignments = (RowDefinition)view.FindName("AssignmentsRow");
+        people.Height = new GridLength(3, GridUnitType.Star);
+        assignments.Height = new GridLength(2, GridUnitType.Star);
+        Layout(850);
+        Assert.Equal(3, people.Height.Value);
+        Layout(420);
+        ((System.Windows.Controls.Primitives.ToggleButton)view.FindName("ShowAssignments")).IsChecked = true;
+        Assert.Equal(Visibility.Visible, ((DockPanel)view.FindName("AssignmentsPane")).Visibility);
+        Layout(900);
+        Assert.Equal(3, people.Height.Value);
+        Assert.Equal(2, assignments.Height.Value);
+        Assert.True(people.ActualHeight > assignments.ActualHeight && assignments.ActualHeight >= 190);
+    });
+
     [Theory]
     [InlineData(ToolbarLabelMode.IconOnly, 1360, 12, false)]
     [InlineData(ToolbarLabelMode.IconAndLabel, 680, 12, true)]

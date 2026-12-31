@@ -97,6 +97,15 @@ internal sealed partial class SliceBenchRunner
                 Select(Acts.Editor.Rows[0]);
             await Shot($"10-{section}.png");
             await ReviewActionsAsync(section);
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            window.Width = 420;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Check($"Минимальная ширина {section}", Math.Abs(window.ActualWidth - 420) < 2 &&
+                timer.Elapsed < TimeSpan.FromSeconds(2) && shell.Section == section &&
+                shell.IsShellInspectorVisible == (shell.IsInspectorOpen && section is ShellSection.Object or ShellSection.Schemes), timer.Elapsed.ToString());
+            window.Width = 1360;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Check($"Восстановление ширины {section}", shell.Section == section && Math.Abs(window.ActualWidth - 1360) < 2, "");
         }
 
         await NavigateUiAsync(ShellSection.Schemes);
@@ -166,6 +175,8 @@ internal sealed partial class SliceBenchRunner
     {
         var settings = UiSettings.Current;
         var original = (window.Width, settings.ToolbarLabelMode);
+        bool inspectorOpen = shell.IsInspectorOpen;
+        if (shell.IsShellInspectorVisible) shell.IsInspectorOpen = false;
         var folders = ExcelGridController.FindVisualChildren<Expander>(window)
             .FirstOrDefault(e => e.IsVisible && Equals(e.Header, "Папки и шаблоны объекта"));
         bool expanded = folders?.IsExpanded == true;
@@ -199,6 +210,7 @@ internal sealed partial class SliceBenchRunner
         finally
         {
             (window.Width, settings.ToolbarLabelMode) = original;
+            shell.IsInspectorOpen = inspectorOpen;
             if (folders != null) folders.IsExpanded = expanded;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         }
@@ -1221,7 +1233,7 @@ internal sealed partial class SliceBenchRunner
         Check("На разделе «Акты АОСР» нет дублирования правого инспектора оболочки",
             detailsPanel.IsVisible && !shellInspector.IsVisible && !shell.IsShellInspectorVisible, "");
 
-        await NavigateUiAsync(ShellSection.Design);
+        await NavigateUiAsync(ShellSection.Schemes);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         bool shellSyncedOpen = shell.IsInspectorOpen && shellInspector.IsVisible;
         shell.IsInspectorOpen = false;

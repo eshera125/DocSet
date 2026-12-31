@@ -5,6 +5,10 @@ namespace DocSet.Desktop.Views;
 
 public partial class PeopleView : UserControl
 {
+    private bool _compact;
+    private GridLength _peopleHeight;
+    private GridLength _assignmentsHeight;
+
     public PeopleView()
     {
         InitializeComponent();
@@ -23,12 +27,25 @@ public partial class PeopleView : UserControl
         ShowAssignments.Content = assignments ? "К списку людей" : "Назначения";
         PersonRows.Visibility = assignments ? Visibility.Collapsed : Visibility.Visible;
         PeopleSplitter.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        AssignmentsLabel.Visibility = AssignmentRows.Visibility = !compact || assignments ? Visibility.Visible : Visibility.Collapsed;
-        Grid.SetRowSpan(PersonRows, compact ? 4 : 1);
-        Grid.SetRow(AssignmentsLabel, compact ? 1 : 3);
-        Grid.SetRow(AssignmentRows, compact ? 2 : 4);
-        Grid.SetRowSpan(AssignmentRows, compact ? 3 : 1);
-        if (Content is Grid panel)
-            panel.RowDefinitions[1].Height = assignments ? GridLength.Auto : new GridLength(2, GridUnitType.Star);
+        AssignmentsPane.Visibility = !compact || assignments ? Visibility.Visible : Visibility.Collapsed;
+        if (_compact == compact) return;
+        _compact = compact;
+        if (compact)
+        {
+            _peopleHeight = PeopleRow.Height;
+            _assignmentsHeight = AssignmentsRow.Height;
+            PeopleRow.MinHeight = AssignmentsRow.MinHeight = 0;
+            PeopleRow.Height = new GridLength(1, GridUnitType.Star);
+            AssignmentsRow.Height = new GridLength(0);
+            Grid.SetRow(AssignmentsPane, 1);
+        }
+        else
+        {
+            Grid.SetRow(AssignmentsPane, 3);
+            PeopleRow.Height = _peopleHeight;
+            AssignmentsRow.Height = _assignmentsHeight;
+            PeopleRow.MinHeight = 160;
+            AssignmentsRow.MinHeight = 190;
+        }
     }
 }

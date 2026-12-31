@@ -375,7 +375,12 @@ public sealed class UiMaterialsWorkspaceH33Tests(ITestOutputHelper output)
                 Assert.NotNull(loc);
 
                 shell.IsInspectorOpen = true;
-                shell.Section = ShellSection.Design;
+                foreach (var section in new[] { ShellSection.Design, ShellSection.Normative, ShellSection.Organizations, ShellSection.People })
+                {
+                    shell.Section = section;
+                    Assert.False(shell.IsShellInspectorVisible);
+                }
+                shell.Section = ShellSection.Schemes;
                 Assert.True(shell.IsShellInspectorVisible);
 
                 shell.Section = ShellSection.Acts;

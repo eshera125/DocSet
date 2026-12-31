@@ -10,10 +10,9 @@
     <Grid Margin="{StaticResource PageInset}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="2*" />
-            <RowDefinition Height="6" />
+            <RowDefinition x:Name="PeopleRow" Height="2*" MinHeight="160" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="3*" />
+            <RowDefinition x:Name="AssignmentsRow" Height="3*" MinHeight="190" />
         </Grid.RowDefinitions>
         <WrapPanel Margin="0,0,0,6">
             <TextBlock Style="{StaticResource TitleText}" Text="Люди и подписанты" Margin="0,0,10,0" />
@@ -22,8 +21,10 @@
                           Checked="OnLayoutChanged" Unchecked="OnLayoutChanged" />
         </WrapPanel>
         <views:RecordGridView x:Name="PersonRows" Grid.Row="1" DataContext="{Binding Persons}" />
-        <GridSplitter x:Name="PeopleSplitter" Grid.Row="2" HorizontalAlignment="Stretch" Background="{DynamicResource LineBrush}" />
-        <TextBlock x:Name="AssignmentsLabel" Grid.Row="3" Text="Назначения на этом объекте" Style="{StaticResource SectionHeadingText}" Margin="0,4,0,4" />
-        <views:RecordGridView x:Name="AssignmentRows" Grid.Row="4" DataContext="{Binding Assignments}" />
+        <GridSplitter x:Name="PeopleSplitter" Grid.Row="2" Height="6" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" HorizontalAlignment="Stretch" Background="{DynamicResource LineBrush}" />
+        <DockPanel x:Name="AssignmentsPane" Grid.Row="3">
+            <TextBlock x:Name="AssignmentsLabel" DockPanel.Dock="Top" Text="Назначения на этом объекте" Style="{StaticResource SectionHeadingText}" Margin="0,4,0,4" />
+            <views:RecordGridView x:Name="AssignmentRows" DataContext="{Binding Assignments}" />
+        </DockPanel>
     </Grid>
 </UserControl>

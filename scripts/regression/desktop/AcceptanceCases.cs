@@ -273,7 +273,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         bool failed = false;
         try
         {
-            foreach (var (widthDip, heightDip) in new[] { (680.0, 520.0), (460.0, 480.0) })
+            foreach (var (widthDip, heightDip) in new[] { (680.0, 520.0), (460.0, 480.0), (420.0, 480.0) })
             {
                 double targetWidth = Math.Round(widthDip * scale);
                 double maxHeight = !initialBounds.IsEmpty && initialBounds.Height > 0

@@ -210,7 +210,7 @@ public partial class MainWindow : Window
         {
             WorkspaceCenterColumn.MinWidth = 340;
             WorkspaceCenterColumn.Width = new GridLength(1, GridUnitType.Star);
-            double sidebarWidth = shell.IsSidebarCompact ? 46 : 220;
+            double sidebarWidth = NavigationRail.Width;
             double maxAllowed = ActualWidth > 420
                 ? Math.Max(UiSettings.MinInspectorWidth, Math.Min(ActualWidth * 0.58, ActualWidth - sidebarWidth - 360))
                 : UiSettings.DefaultInspectorWidth;

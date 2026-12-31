@@ -197,7 +197,12 @@ public sealed class UiActsWorkspaceH32Tests
                 Assert.True(shell.IsInspectorVisible);
                 Assert.False(shell.IsShellInspectorVisible);
 
-                shell.Section = ShellSection.Design;
+                foreach (var section in new[] { ShellSection.Design, ShellSection.Normative, ShellSection.Organizations, ShellSection.People })
+                {
+                    shell.Section = section;
+                    Assert.False(shell.IsShellInspectorVisible);
+                }
+                shell.Section = ShellSection.Schemes;
                 Assert.True(shell.IsShellInspectorVisible);
 
                 shell.IsInspectorOpen = false;
@@ -424,7 +429,12 @@ public sealed class UiActsWorkspaceH32Tests
                 Assert.True(shell.IsInspectorOpen);
                 Assert.False(shell.IsShellInspectorVisible);
 
-                shell.Section = ShellSection.Design;
+                foreach (var section in new[] { ShellSection.Design, ShellSection.Normative, ShellSection.Organizations, ShellSection.People })
+                {
+                    shell.Section = section;
+                    Assert.False(shell.IsShellInspectorVisible);
+                }
+                shell.Section = ShellSection.Schemes;
                 Assert.True(shell.IsShellInspectorVisible);
 
                 // Закрытие инспектора обратно синхронизирует ShellViewModel
