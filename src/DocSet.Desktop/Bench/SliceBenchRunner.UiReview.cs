@@ -51,6 +51,8 @@ internal sealed partial class SliceBenchRunner
         await CreateReviewObjectAsync();
         await NavigateUiAsync(ShellSection.Acts);
         await Shot("01-empty-acts.png");
+        bool savedSidebar = shell.IsSidebarCollapsed;
+        shell.IsSidebarCollapsed = false;
         foreach (var theme in new[] { UiTheme.Dark, UiTheme.Light })
         foreach (var width in new[] { 460, 680, 1360 })
         {
@@ -72,8 +74,15 @@ internal sealed partial class SliceBenchRunner
                 new Rect(bar.RenderSize).Contains(b.TransformToAncestor(bar).TransformBounds(new Rect(b.RenderSize))) &&
                 ExcelGridController.FindVisualChildren<TextBlock>(b).Where(t => t.IsVisible).All(t =>
                     t.Foreground is SolidColorBrush brush && Contrast(brush.Color, surface) >= 3)), "");
+            var rail = (Border)window.FindName("NavigationRail");
+            var links = ExcelGridController.FindVisualChildren<Button>(rail).Where(b => b.IsVisible).ToArray();
+            Check($"Навигация {theme} {width}", rail.ActualWidth == (width < 900 ? 44 : 184) &&
+                links.Length == Enum.GetValues<ShellSection>().Length &&
+                links.All(b => b.ToolTip != null) && links.Count(b => Equals(b.Tag, true)) == 1 &&
+                links.Any(b => Equals(b.Tag, true) && b.CommandParameter is ShellSection.Acts), "");
             await Shot($"top-{theme}-{width}.png");
         }
+        shell.IsSidebarCollapsed = savedSidebar;
         await NavigateUiAsync(ShellSection.Materials);
         await Shot("02-empty-materials.png");
         await CreateReviewMaterialAsync();
