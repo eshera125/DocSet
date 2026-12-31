@@ -239,6 +239,7 @@ internal sealed partial class SliceBenchRunner
         MarkUiReviewProgress("materials:420:resize:after");
         var materialsView = window.MaterialsView;
         var materialInspector = (FrameworkElement)materialsView.FindName("MaterialInspectorPane");
+        var materialsTables = (FrameworkElement)materialsView.FindName("TablesAndPickerGrid");
         var materialsCenter = (ColumnDefinition)materialsView.FindName("MainAreaColumn");
         var topMenu = (Menu)window.FindName("TopMenuBar");
         MarkUiReviewProgress("materials:420:initial-close:before");
@@ -250,7 +251,8 @@ internal sealed partial class SliceBenchRunner
         MarkUiReviewProgress("materials:420:open:before");
         await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
         MarkUiReviewProgress("materials:420:open:after");
-        Check("Меню открывает инспектор материалов на 420 DIP", materialInspector.IsVisible &&
+        Check("Меню открывает инспектор материалов на 420 DIP", materialInspector.IsVisible && !materialsTables.IsVisible &&
+            materialsTables.Visibility == Visibility.Collapsed &&
             materialsCenter.ActualWidth < 1 && shell.IsInspectorOpen == globalInspectorOpen &&
             UiSettings.Current.InspectorCollapsed == globalInspectorCollapsed, "");
         MarkUiReviewProgress("materials:420:check-open:before");
@@ -260,7 +262,7 @@ internal sealed partial class SliceBenchRunner
         MarkUiReviewProgress("materials:420:close:before");
         await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
         MarkUiReviewProgress("materials:420:close:after");
-        Check("Меню закрывает инспектор материалов на 420 DIP", !materialInspector.IsVisible &&
+        Check("Меню закрывает инспектор материалов на 420 DIP", !materialInspector.IsVisible && materialsTables.IsVisible &&
             materialsCenter.ActualWidth > 0 && shell.IsInspectorOpen == globalInspectorOpen &&
             UiSettings.Current.InspectorCollapsed == globalInspectorCollapsed, "");
         MarkUiReviewProgress("materials:420:check-closed:before");
@@ -294,7 +296,7 @@ internal sealed partial class SliceBenchRunner
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             materialMenuItem = await ExpandTopMenuPathAsync(topMenu, true, "MenuCategoryView", "MenuViewInspector");
             MarkUiReviewProgress($"materials:{width}:documents:after");
-            bool disabledInDocuments = !materialMenuItem.IsEnabled && !materialMenuItem.IsChecked && !materialInspector.IsVisible;
+            bool disabledInDocuments = !materialMenuItem.IsEnabled && !materialMenuItem.IsChecked && !materialInspector.IsVisible && materialsTables.IsVisible;
             MarkUiReviewProgress($"materials:{width}:disabled-click:before");
             materialMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             MarkUiReviewProgress($"materials:{width}:disabled-click:after");
@@ -308,7 +310,8 @@ internal sealed partial class SliceBenchRunner
             MarkUiReviewProgress($"materials:{width}:restore:after");
             Check($"Инспектор материалов после таблицы документов {width} DIP",
                 visibleBeforeDocuments && checkedBeforeDocuments && disabledInDocuments && materialMenuItem.IsEnabled &&
-                materialInspector.IsVisible && materialMenuItem.IsChecked && shell.IsInspectorOpen == shellBeforeDocuments &&
+                materialInspector.IsVisible && materialMenuItem.IsChecked && materialsTables.IsVisible == (materialsView.ActualWidth >= 860) &&
+                shell.IsInspectorOpen == shellBeforeDocuments &&
                 UiSettings.Current.InspectorCollapsed == collapsedBeforeDocuments, "");
             MarkUiReviewProgress($"materials:{width}:close-menu-after-restore:before");
             foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;

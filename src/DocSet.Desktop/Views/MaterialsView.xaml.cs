@@ -175,6 +175,7 @@ public partial class MaterialsView : UserControl
         {
             _split = false;
             MainAreaColumn.Width = new GridLength(1, GridUnitType.Star);
+            TablesAndPickerGrid.Visibility = Visibility.Visible;
             InspectorColumn.Width = new GridLength(0);
             InspectorColumn.MinWidth = 0;
             InspectorSplitter.Visibility = Visibility.Collapsed;
@@ -189,6 +190,7 @@ public partial class MaterialsView : UserControl
             _split = false;
             _inspectorFullscreen = false;
             MainAreaColumn.Width = new GridLength(1, GridUnitType.Star);
+            TablesAndPickerGrid.Visibility = Visibility.Visible;
             InspectorColumn.Width = new GridLength(0);
             InspectorColumn.MinWidth = 0;
             InspectorSplitter.Visibility = Visibility.Collapsed;
@@ -203,6 +205,7 @@ public partial class MaterialsView : UserControl
         if (full)
         {
             _split = false;
+            TablesAndPickerGrid.Visibility = Visibility.Collapsed;
             MainAreaColumn.Width = new GridLength(0);
             InspectorColumn.MinWidth = 0;
             InspectorColumn.Width = new GridLength(1, GridUnitType.Star);
@@ -216,6 +219,7 @@ public partial class MaterialsView : UserControl
             double maxAllowed = ActualWidth > 420 ? Math.Max(UiSettings.MinInspectorWidth, ActualWidth * 0.56) : UiSettings.DefaultInspectorWidth;
             double target = Math.Min(desired, maxAllowed);
             MainAreaColumn.Width = new GridLength(1, GridUnitType.Star);
+            TablesAndPickerGrid.Visibility = Visibility.Visible;
             InspectorColumn.MinWidth = UiSettings.MinInspectorWidth;
             if (Math.Abs(_appliedInspectorWidth - target) > 0.5 || InspectorColumn.Width.Value < UiSettings.MinInspectorWidth)
             {

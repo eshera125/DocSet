@@ -1,11 +1,16 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using DocSet.Application.Acts;
 using DocSet.Application.Common;
 using DocSet.Application.Grid;
 using DocSet.Application.Library;
 using DocSet.Application.Objects;
 using DocSet.Desktop.ViewModels;
+using DocSet.Desktop.Views;
 using DocSet.Documents.Aosr;
 using DocSet.Domain.Acts;
 using DocSet.Domain.Library;
@@ -18,6 +23,89 @@ namespace DocSet.Desktop.Tests;
 
 public sealed class UiMaterialsWorkspaceH33Tests(ITestOutputHelper output)
 {
+    [Fact]
+    public void Materials_full_inspector_excludes_tables_and_restores_them_on_layout_transitions()
+    {
+        RunSta(() =>
+        {
+            var app = System.Windows.Application.Current ?? new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            if (app.Resources.MergedDictionaries.Count == 0)
+            {
+                foreach (string file in new[] { "Colors.xaml", "Typography.xaml", "Controls.xaml", "DataGrid.xaml" })
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                    {
+                        Source = new Uri($"/DocSet.Desktop;component/Resources/{file}", UriKind.Relative),
+                    });
+            }
+
+            bool collapsed = UiSettings.Current.InspectorCollapsed;
+            UiSettings.Current.InspectorCollapsed = false;
+            var (_, data, vm) = CreateMaterialsHarness();
+            var material = data.ObjectMaterials.Add(new ObjectMaterial { ObjectId = data.Catalog.Site.Id, DisplayName = "Материал" }).Item;
+            vm.ObjectMaterials!.SelectRow(vm.ObjectMaterials.Table.RowOf(material), "DisplayName");
+            var view = new MaterialsView { DataContext = vm };
+            var tables = (Grid)view.FindName("TablesAndPickerGrid");
+            var tablesArea = (Grid)view.FindName("TablesArea");
+            var picker = (ToggleButton)view.FindName("LibraryPanelToggle");
+            var main = (ColumnDefinition)view.FindName("MainAreaColumn");
+            void Layout(double width)
+            {
+                view.Measure(new Size(width, 700));
+                view.Arrange(new Rect(0, 0, width, 700));
+                view.UpdateLayout();
+            }
+            try
+            {
+                Layout(420);
+                picker.IsChecked = true;
+                Assert.Equal(Visibility.Collapsed, tablesArea.Visibility);
+                view.ToggleInspector();
+                Layout(420);
+                Assert.Equal(Visibility.Collapsed, tables.Visibility);
+                Assert.Equal(0, main.Width.Value);
+                int visibilityChanges = 0;
+                var descriptor = DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty, typeof(Grid))!;
+                EventHandler changed = (_, _) => visibilityChanges++;
+                descriptor.AddValueChanged(tables, changed);
+                try { Layout(430); }
+                finally { descriptor.RemoveValueChanged(tables, changed); }
+                Assert.Equal(0, visibilityChanges);
+                Assert.Same(material, vm.ObjectMaterials.Current);
+
+                view.ToggleInspector();
+                Layout(420);
+                Assert.Equal(Visibility.Visible, tables.Visibility);
+                Assert.True(main.ActualWidth > 0);
+                Assert.Equal(Visibility.Collapsed, tablesArea.Visibility);
+                picker.IsChecked = false;
+                Assert.Equal(Visibility.Visible, tablesArea.Visibility);
+
+                view.ToggleInspector();
+                Layout(420);
+                Layout(1000);
+                Assert.Equal(Visibility.Visible, tables.Visibility);
+                Assert.True(main.ActualWidth > 0);
+                Layout(420);
+                Assert.Equal(Visibility.Collapsed, tables.Visibility);
+                vm.OpenSelectedDocumentsTableCommand.Execute(null);
+                Layout(420);
+                Assert.True(vm.IsSelectedDocumentsTableMode);
+                Assert.Equal(Visibility.Visible, tables.Visibility);
+                Assert.True(main.ActualWidth > 0);
+                vm.CloseSelectedDocumentsTableCommand.Execute(null);
+                Layout(420);
+                Assert.Equal(Visibility.Collapsed, tables.Visibility);
+                Assert.Same(material, vm.ObjectMaterials.Current);
+            }
+            finally
+            {
+                view.DataContext = null;
+                vm.Detach();
+                UiSettings.Current.InspectorCollapsed = collapsed;
+            }
+        });
+    }
+
     [Fact]
     public void SharedFindReplace_CurrentColumnScope_with_null_column_returns_zero_matches_and_never_falls_back_to_all_columns()
     {
