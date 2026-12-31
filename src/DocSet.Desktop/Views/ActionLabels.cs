@@ -27,6 +27,7 @@ public static class ActionLabels
 
     public static void Track(FrameworkElement panel)
     {
+        UiSettings? subscribedSettings = null;
         void Refresh(object? sender, EventArgs args)
         {
             var settings = UiSettings.Current;
@@ -34,12 +35,25 @@ public static class ActionLabels
                 ? Visibility.Visible : Visibility.Collapsed);
         }
 
+        void Unsubscribe(object? sender, EventArgs args)
+        {
+            if (subscribedSettings is null) return;
+            subscribedSettings.AppearanceChanged -= Refresh;
+            panel.Dispatcher.ShutdownStarted -= Unsubscribe;
+            subscribedSettings = null;
+        }
+
         panel.Loaded += (_, e) =>
         {
-            UiSettings.Current.AppearanceChanged += Refresh;
+            if (subscribedSettings is null)
+            {
+                subscribedSettings = UiSettings.Current;
+                subscribedSettings.AppearanceChanged += Refresh;
+                panel.Dispatcher.ShutdownStarted += Unsubscribe;
+            }
             Refresh(panel, e);
         };
-        panel.Unloaded += (_, _) => UiSettings.Current.AppearanceChanged -= Refresh;
+        panel.Unloaded += Unsubscribe;
         panel.SizeChanged += Refresh;
     }
 }

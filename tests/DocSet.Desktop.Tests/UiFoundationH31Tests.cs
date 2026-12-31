@@ -167,6 +167,43 @@ public sealed class UiFoundationH31Tests
         Assert.Equal(expected, ActionLabels.Show(mode, width, font));
 
     [Fact]
+    public void Action_labels_unsubscribe_on_unload_and_dispatcher_shutdown()
+    {
+        var previousSettings = UiSettings.Current;
+        try
+        {
+            DesktopHarness.Sta(() =>
+            {
+                using var harness = new DesktopHarness();
+                var settings = UiSettings.Current;
+                bool original = settings.InspectorCollapsed;
+                var panel = new Border();
+                ActionLabels.Track(panel);
+                panel.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                UiSettings.Current = new UiSettings(Path.Combine(harness.Root, "other-ui-settings.json"));
+                panel.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+                ActionLabels.SetLabels(panel, Visibility.Visible);
+                settings.InspectorCollapsed = !original;
+                Assert.Equal(Visibility.Visible, ActionLabels.GetLabels(panel));
+
+                UiSettings.Current = settings;
+                panel.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                ActionLabels.SetLabels(panel, Visibility.Visible);
+                settings.InspectorCollapsed = original;
+                Assert.Equal(Visibility.Collapsed, ActionLabels.GetLabels(panel));
+
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+                DesktopHarness.Sta(() => settings.InspectorCollapsed = !original);
+                GC.KeepAlive(panel);
+            });
+        }
+        finally
+        {
+            UiSettings.Current = previousSettings;
+        }
+    }
+
+    [Fact]
     public void Act_editor_remove_buttons_expose_accessible_names()
     {
         string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..");
@@ -729,7 +766,10 @@ public sealed class UiFoundationH31Tests
         string tooltip = Assert.IsType<string>(tasksToggle.ToolTip);
         Assert.Contains("Пакетный выпуск: Проверка актов…", tooltip);
         Assert.Contains("Распознавание: Лист 2 из 5", tooltip);
-        tasksToggle.RaiseEvent(new RoutedEventArgs(System.Windows.Input.Mouse.MouseEnterEvent));
+        tasksToggle.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0)
+        {
+            RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent,
+        });
         Assert.False(statusBar.IsTasksDrawerOpen);
         Assert.Equal(Visibility.Collapsed, drawer.Visibility);
         statusBar.IsTasksDrawerOpen = true;

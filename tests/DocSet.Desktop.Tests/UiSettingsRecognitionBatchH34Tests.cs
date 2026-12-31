@@ -586,10 +586,13 @@ public sealed class UiSettingsRecognitionBatchH34Tests
         var second = shell.StartBackgroundTask("Распознавание", "Распознавание листа", "Лист 2 из 5", isModal: true);
         var done = shell.StartBackgroundTask("Проверка", "Проверка файлов", "Сверка подписей…");
 
-        Assert.Equal("Распознавание листа: Лист 2 из 5" + Environment.NewLine + "Пакетный выпуск (2 акта): Формирование PDF 1 из 2…",
+        Assert.Equal("Проверка файлов: Сверка подписей…" + Environment.NewLine +
+            "Распознавание листа: Лист 2 из 5" + Environment.NewLine + "Пакетный выпуск (2 акта): Формирование PDF 1 из 2…",
             shell.ActiveTaskDetails);
 
         shell.FinishBackgroundTask(done, BackgroundTaskState.Completed, "Готово");
+        Assert.Equal("Распознавание листа: Лист 2 из 5" + Environment.NewLine + "Пакетный выпуск (2 акта): Формирование PDF 1 из 2…",
+            shell.ActiveTaskDetails);
         Assert.DoesNotContain("Проверка файлов", shell.ActiveTaskDetails);
         Assert.Contains("Распознавание листа: Лист 2 из 5", shell.ActiveTaskDetails);
         Assert.Equal("В диалоге", second.ExecutionLabel);
