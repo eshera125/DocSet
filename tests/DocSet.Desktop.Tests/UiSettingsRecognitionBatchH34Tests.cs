@@ -156,6 +156,16 @@ public sealed class UiSettingsRecognitionBatchH34Tests
 
             // Переключение в «Внешний вид» применяет независимые параметры сразу
             navButtons["SettingsNavAppearance"].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            foreach (double size in UiSettings.AllowedBaseFontSizes)
+            {
+                var fontRadio = FindLogical<RadioButton>(window)
+                    .Single(r => AutomationProperties.GetAutomationId(r) == $"AppearanceFont{size:0}");
+                Assert.Equal(UiSettings.FontSizeLabel(size), Assert.IsType<string>(fontRadio.Content));
+            }
+            var fontCard = FindLogical<Border>(window)
+                .Single(b => AutomationProperties.GetAutomationId(b) == "SettingsAppearanceFontCard");
+            Assert.Contains(FindLogical<TextBlock>(fontCard),
+                text => text.Text.Contains("12 DIP = 9 пт, 16 DIP = 12 пт", StringComparison.Ordinal));
             var density30 = FindLogical<RadioButton>(window)
                 .Single(r => AutomationProperties.GetAutomationId(r) == "AppearanceDensity30");
             density30.IsChecked = true;
@@ -532,7 +542,8 @@ public sealed class UiSettingsRecognitionBatchH34Tests
         Assert.Equal(0, shell.ActiveBackgroundTaskCount);
         Assert.False(shell.HasActiveBackgroundTasks);
         Assert.False(shell.HasBackgroundTaskItems);
-        Assert.Equal("Нет активных фоновых задач.", shell.BackgroundTaskSummary);
+        Assert.Equal("", shell.BackgroundTaskSummary);
+        Assert.Equal("", shell.ActiveTaskDetails);
 
         bool cancelled = false;
         var task = shell.StartBackgroundTask("Пакетный выпуск", "Пакетный выпуск (3 акта)", "Проверка актов…", () => cancelled = true, isModal: true);
@@ -542,6 +553,7 @@ public sealed class UiSettingsRecognitionBatchH34Tests
         Assert.True(shell.HasActiveBackgroundTasks);
         Assert.True(shell.HasBackgroundTaskItems);
         Assert.Equal("Проверка актов…", shell.BackgroundTaskSummary);
+        Assert.Contains("Пакетный выпуск (3 акта): Проверка актов…", shell.ActiveTaskDetails);
         Assert.True(task.CanCancel);
 
         shell.UpdateBackgroundTask(task, "Формирование PDF 2 из 3…");
@@ -554,7 +566,8 @@ public sealed class UiSettingsRecognitionBatchH34Tests
         Assert.Equal(0, shell.ActiveBackgroundTaskCount);
         Assert.False(shell.HasActiveBackgroundTasks);
         Assert.True(shell.HasCompletedBackgroundTasks);
-        Assert.Equal("Нет активных фоновых задач.", shell.BackgroundTaskSummary);
+        Assert.Equal("", shell.BackgroundTaskSummary);
+        Assert.Equal("", shell.ActiveTaskDetails);
         Assert.Equal("Отменено", task.StateLabel);
         Assert.False(task.CanCancel);
         Assert.Null(shell.UpdateBlockReason());
@@ -562,6 +575,30 @@ public sealed class UiSettingsRecognitionBatchH34Tests
         shell.ClearCompletedBackgroundTasksCommand.Execute(null);
         Assert.False(shell.HasBackgroundTaskItems);
         Assert.False(shell.HasCompletedBackgroundTasks);
+    });
+
+    [Fact]
+    public void Background_task_tooltip_lists_only_running_titles_and_details() => DesktopHarness.Sta(() =>
+    {
+        using var harness = new DesktopHarness();
+        var shell = harness.Shell;
+        var first = shell.StartBackgroundTask("Пакетный выпуск", "Пакетный выпуск (2 акта)", "Формирование PDF 1 из 2…");
+        var second = shell.StartBackgroundTask("Распознавание", "Распознавание листа", "Лист 2 из 5", isModal: true);
+        var done = shell.StartBackgroundTask("Проверка", "Проверка файлов", "Сверка подписей…");
+
+        Assert.Equal("Распознавание листа: Лист 2 из 5" + Environment.NewLine + "Пакетный выпуск (2 акта): Формирование PDF 1 из 2…",
+            shell.ActiveTaskDetails);
+
+        shell.FinishBackgroundTask(done, BackgroundTaskState.Completed, "Готово");
+        Assert.DoesNotContain("Проверка файлов", shell.ActiveTaskDetails);
+        Assert.Contains("Распознавание листа: Лист 2 из 5", shell.ActiveTaskDetails);
+        Assert.Equal("В диалоге", second.ExecutionLabel);
+        Assert.Matches(@"^\d{2}:\d{2}:\d{2}$", second.TimeLabel);
+
+        shell.FinishBackgroundTask(first, BackgroundTaskState.Completed, "Готово");
+        shell.FinishBackgroundTask(second, BackgroundTaskState.Cancelled, "Отменено");
+        Assert.Equal("", shell.ActiveTaskDetails);
+        Assert.Equal("", shell.BackgroundTaskSummary);
     });
 
     [Fact]

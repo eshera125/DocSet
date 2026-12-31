@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using DocSet.Domain.Acts;
@@ -36,6 +37,7 @@ public sealed class UiSettings
     public static readonly IReadOnlyList<double> InspectorWidthPresets = [380.0, 430.0, 520.0];
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
     private readonly string _path;
     private Data _data;
 
@@ -225,7 +227,30 @@ public sealed class UiSettings
     }
 
     public string FormatAppearanceSummary() =>
-        $"{DensityLabel(TableRowHeight)} · {TableRowHeight:0} DIP · {BaseFontSize:0} DIP";
+        $"{DensityLabel(TableRowHeight)} · {TableRowHeight:0} DIP · {FormatFontSize(BaseFontSize)}";
+
+    /// <summary>Единый формат размера шрифта: привычный кегль в пунктах (DIP × 0,75), затем DIP в скобках.</summary>
+    public static string FormatFontSize(double baseFontSize)
+    {
+        double normalized = NormalizeBaseFontSize(baseFontSize);
+        double points = normalized * 0.75;
+        return string.Create(Ru, $"{points:0.##} пт ({normalized:0} DIP)");
+    }
+
+    public static string FontSizeLabel(double baseFontSize)
+    {
+        double normalized = NormalizeBaseFontSize(baseFontSize);
+        string description = normalized switch
+        {
+            11.0 => "мелкий",
+            12.0 => "компактный",
+            13.0 => "стандартный",
+            14.0 => "крупный",
+            15.0 => "очень крупный",
+            _ => "максимальный",
+        };
+        return $"{FormatFontSize(normalized)} — {description}";
+    }
 
     public static double NormalizeTableRowHeight(double value)
     {

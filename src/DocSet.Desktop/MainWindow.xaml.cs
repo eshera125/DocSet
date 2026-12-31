@@ -108,6 +108,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SyncApplicationMenuState(TopMenuBar, UiSettings.Current, null);
         _draftTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
         {
             Interval = TimeSpan.FromSeconds(20),
@@ -174,7 +175,7 @@ public partial class MainWindow : Window
             or nameof(ShellViewModel.InspectorWidth)
             or nameof(ShellViewModel.Section))
         {
-            if (e.PropertyName is nameof(ShellViewModel.IsInspectorOpen)
+            if (e.PropertyName is nameof(ShellViewModel.IsInspectorVisible)
                 or nameof(ShellViewModel.InspectorWidth)
                 or nameof(ShellViewModel.Section))
             {
@@ -210,7 +211,9 @@ public partial class MainWindow : Window
         {
             WorkspaceCenterColumn.MinWidth = 340;
             WorkspaceCenterColumn.Width = new GridLength(1, GridUnitType.Star);
-            double sidebarWidth = NavigationRail.Width;
+            double sidebarWidth = NavigationRail.ActualWidth > 0
+                ? NavigationRail.ActualWidth
+                : (double)FindResource(shell.IsSidebarCompact ? "SidebarCollapsedWidth" : "SidebarExpandedWidth");
             double maxAllowed = ActualWidth > 420
                 ? Math.Max(UiSettings.MinInspectorWidth, Math.Min(ActualWidth * 0.58, ActualWidth - sidebarWidth - 360))
                 : UiSettings.DefaultInspectorWidth;
@@ -219,6 +222,12 @@ public partial class MainWindow : Window
             ShellInspectorSplitter.Visibility = Visibility.Visible;
             ShellInspector.Visibility = Visibility.Visible;
         }
+    }
+
+    private void OnNavigationRailSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (DataContext is ShellViewModel shell)
+            UpdateShellInspectorLayout(shell);
     }
 
     private void OnShellInspectorDragCompleted(object sender, DragCompletedEventArgs e)
@@ -363,7 +372,9 @@ public partial class MainWindow : Window
         var shell = DataContext as ShellViewModel;
         SyncApplicationMenuState(TopMenuBar, UiSettings.Current, shell);
         if (shell?.Section == ShellSection.Acts)
-            MenuViewInspector.IsChecked = Acts.IsInspectorOpen;
+            MenuViewInspector.IsChecked = CanToggleInspector(shell) && Acts.IsInspectorVisible;
+        else if (shell?.Section == ShellSection.Materials)
+            MenuViewInspector.IsChecked = MaterialsSection.IsInspectorVisible;
     }
 
     private void OnMinimizeWindow(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -404,16 +415,35 @@ public partial class MainWindow : Window
         if (byId.TryGetValue("MenuViewFontSize", out var fontMenu))
         {
             foreach (var item in fontMenu.Items.OfType<MenuItem>())
-                item.IsChecked = item.Tag is string tag && double.TryParse(tag, out double f) && Math.Abs(settings.BaseFontSize - f) < 0.1;
+            {
+                if (item.Tag is string tag && double.TryParse(tag, out double f))
+                {
+                    item.Header = UiSettings.FontSizeLabel(f);
+                    item.IsChecked = Math.Abs(settings.BaseFontSize - f) < 0.1;
+                }
+                else
+                {
+                    item.IsChecked = false;
+                }
+            }
         }
 
         if (shell is not null)
         {
             if (byId.TryGetValue("MenuViewSidebar", out var sidebar)) sidebar.IsChecked = shell.IsSidebarCollapsed;
-            if (byId.TryGetValue("MenuViewInspector", out var inspector)) inspector.IsChecked = shell.IsInspectorOpen;
+            if (byId.TryGetValue("MenuViewInspector", out var inspector))
+            {
+                inspector.IsChecked = shell.IsShellInspectorVisible;
+                inspector.IsEnabled = CanToggleInspector(shell);
+            }
             if (byId.TryGetValue("MenuViewBackgroundTasks", out var tasks)) tasks.IsChecked = shell.IsBackgroundTasksOpen;
         }
     }
+
+    private static bool CanToggleInspector(ShellViewModel shell) => shell.HasObject &&
+        (shell.Section is ShellSection.Object or ShellSection.Schemes ||
+         shell.Section == ShellSection.Acts && shell.Acts is { CurrentRow: not null, ActEditor: not null } ||
+         shell.Section == ShellSection.Materials && !shell.Materials.IsSelectedDocumentsTableMode);
 
     private static IEnumerable<MenuItem> EnumerateMenuItems(ItemsControl root)
     {
@@ -454,10 +484,15 @@ public partial class MainWindow : Window
 
     private void OnToggleInspectorMenu(object sender, RoutedEventArgs e)
     {
-        if (DataContext is not ShellViewModel shell || !shell.HasObject) return;
+        if (DataContext is not ShellViewModel shell || !CanToggleInspector(shell)) return;
         if (shell.Section == ShellSection.Acts && Acts.ActualWidth > 0 && Acts.ActualWidth < 860)
         {
             Acts.IsInspectorOpen = !Acts.IsInspectorOpen;
+            return;
+        }
+        if (shell.Section == ShellSection.Materials && MaterialsSection.ActualWidth > 0 && MaterialsSection.ActualWidth < 860)
+        {
+            MaterialsSection.ToggleInspector();
             return;
         }
         shell.IsInspectorOpen = !shell.IsInspectorOpen;

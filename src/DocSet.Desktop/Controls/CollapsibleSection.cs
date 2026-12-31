@@ -140,11 +140,11 @@ public sealed class CollapsibleSection : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxHeight = 34,
         };
         _summaryText.SetResourceReference(TextBlock.FontFamilyProperty, "UiFont");
         _summaryText.SetResourceReference(TextBlock.FontSizeProperty, "FontSizeSmall");
         _summaryText.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
+        _summaryText.SetResourceReference(FrameworkElement.MaxHeightProperty, "CollapsibleSummaryMaxHeight");
 
         _editCue = new TextBlock
         {

@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using DocSet.Application.Acts;
 using DocSet.Application.Objects;
 using DocSet.Desktop.Controls;
@@ -280,6 +282,67 @@ public sealed class UiActsWorkspaceH32Tests
     }
 
     [Fact]
+    public void Action_panels_and_navigation_fit_at_16_DIP_and_stay_readable_at_11_DIP() => DesktopHarness.Sta(() =>
+    {
+        EnsureWpfResources();
+        var app = System.Windows.Application.Current!;
+        var previousConfirmDelete = SectionViewModel.ConfirmDelete;
+        using var harness = new DesktopHarness();
+        harness.Shell.CreateObject("Объект масштаба", "Адрес");
+        var window = new MainWindow { DataContext = harness.Shell, Width = 1360, Height = 850 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var rail = (Border)window.FindName("NavigationRail");
+            var navSections = Enum.GetValues<ShellSection>();
+            foreach (double size in new[] { 16.0, 11.0 })
+            {
+                UiSettings.Current.BaseFontSize = size;
+                UiSettings.Current.TableRowHeight = UiSettings.DefaultTableRowHeight;
+                DocSet.Desktop.Resources.Appearance.ApplyFontResources(app.Resources, size, UiSettings.DefaultTableRowHeight);
+                harness.Shell.RefreshAppearanceSummary();
+                window.UpdateLayout();
+                Assert.Equal(DocSet.Desktop.Resources.Appearance.CollapsibleSummaryMaxHeight(size),
+                    (double)app.FindResource("CollapsibleSummaryMaxHeight"));
+
+                int checkedGrids = 0;
+                foreach (var section in navSections)
+                {
+                    harness.Shell.Section = section;
+                    window.UpdateLayout();
+                    var workspace = (Grid)window.FindName("WorkspaceViews");
+                    Assert.Contains(workspace.Children.OfType<FrameworkElement>(),
+                        view => view.IsVisible && view.ActualWidth > 0 && view.ActualHeight > 0);
+                    Assert.True(VisibleButtonLabelsFit(window),
+                        $"Кнопка или подпись обрезана в разделе {section} при {size} DIP");
+                    foreach (var grid in VisualChildren<DataGrid>(workspace).Where(grid => grid.IsVisible))
+                    {
+                        Assert.True(VisibleGridCellsFit(grid),
+                            $"Ячейка таблицы обрезана в разделе {section} при {size} DIP");
+                        checkedGrids++;
+                    }
+                }
+                Assert.True(checkedGrids > 0);
+                var navButtons = VisualChildren<Button>(rail).Where(button => button.IsVisible).ToArray();
+                Assert.Equal(navSections.Length, navButtons.Length);
+                Assert.True(VisibleButtonLabelsFit(rail), $"Подписи навигации обрезаны при {size} DIP");
+                Assert.All(navButtons, button => Assert.Contains(VisualChildren<TextBlock>(button),
+                    text => text.IsVisible && !string.IsNullOrWhiteSpace(text.Text) && text.FontSize == size));
+            }
+        }
+        finally
+        {
+            UiSettings.Current.ResetAppearanceToCompact();
+            DocSet.Desktop.Resources.Appearance.ApplyFontResources(
+                app.Resources, UiSettings.DefaultBaseFontSize, UiSettings.DefaultTableRowHeight);
+            window.DataContext = null;
+            window.Close();
+            SectionViewModel.ConfirmDelete = previousConfirmDelete;
+        }
+    });
+
+    [Fact]
     public void Converters_map_AosrSectionSeverity_and_ActStatus_accurately()
     {
         var severity = new AosrSectionSeverityConverter();
@@ -525,6 +588,99 @@ public sealed class UiActsWorkspaceH32Tests
             [scheme],
             [rd],
             [norm]);
+    }
+
+    private static bool VisibleButtonLabelsFit(DependencyObject root)
+    {
+        foreach (var button in VisualChildren<ButtonBase>(root)
+            .Where(button => (button is Button or ToggleButton) && button is not CheckBox &&
+                button.IsVisible && button.ActualWidth > 0 && button.ActualHeight > 0))
+        {
+            var buttonBounds = new Rect(button.RenderSize);
+            foreach (var text in VisualChildren<TextBlock>(button)
+                .Where(text => text.IsVisible && !string.IsNullOrWhiteSpace(text.Text)))
+            {
+                if (text.ActualWidth <= 0 || text.ActualHeight <= 0) return false;
+                var textBounds = text.TransformToAncestor(button).TransformBounds(new Rect(text.RenderSize));
+                if (textBounds.Left < -0.5 || textBounds.Top < -0.5 ||
+                    textBounds.Right > buttonBounds.Width + 0.5 || textBounds.Bottom > buttonBounds.Height + 0.5)
+                    return false;
+                if (text.TextTrimming == TextTrimming.None || text.TextWrapping == TextWrapping.Wrap)
+                {
+                    var probe = new TextBlock
+                    {
+                        Text = text.Text,
+                        FontFamily = text.FontFamily,
+                        FontSize = text.FontSize,
+                        FontWeight = text.FontWeight,
+                        FontStyle = text.FontStyle,
+                        TextWrapping = text.TextWrapping,
+                    };
+                    TextOptions.SetTextFormattingMode(probe, TextOptions.GetTextFormattingMode(text));
+                    probe.Measure(text.TextWrapping == TextWrapping.Wrap
+                        ? new Size(text.ActualWidth, double.PositiveInfinity)
+                        : new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    if (probe.DesiredSize.Height > text.ActualHeight + 0.75) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static bool VisibleGridCellsFit(DataGrid grid)
+    {
+        grid.UpdateLayout();
+        var cells = VisualChildren<DataGridCell>(grid)
+            .Where(cell => cell.IsVisible && cell.ActualHeight > 0)
+            .Take(24)
+            .ToArray();
+        if (cells.Length == 0) return grid.Items.Count == 0;
+        foreach (var cell in cells)
+        {
+            foreach (var text in VisualChildren<TextBlock>(cell)
+                .Where(text => text.IsVisible && !string.IsNullOrWhiteSpace(text.Text)))
+            {
+                var probe = new TextBlock
+                {
+                    Text = text.Text,
+                    FontFamily = text.FontFamily,
+                    FontSize = text.FontSize,
+                    FontWeight = text.FontWeight,
+                    FontStyle = text.FontStyle,
+                    Padding = text.Padding,
+                };
+                TextOptions.SetTextFormattingMode(probe, TextOptions.GetTextFormattingMode(text));
+                probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (probe.DesiredSize.Height > cell.ActualHeight + 0.5) return false;
+            }
+        }
+        return true;
+    }
+
+    private static IEnumerable<T> VisualChildren<T>(DependencyObject root) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int index = 0; index < count; index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match) yield return match;
+            foreach (var nested in VisualChildren<T>(child)) yield return nested;
+        }
+    }
+
+    private static void EnsureWpfResources()
+    {
+        var app = System.Windows.Application.Current ?? new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        if (app.Resources.MergedDictionaries.Count == 0)
+        {
+            foreach (string file in new[] { "Colors.xaml", "Typography.xaml", "Controls.xaml", "DataGrid.xaml" })
+            {
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri($"/DocSet.Desktop;component/Resources/{file}", UriKind.Relative),
+                });
+            }
+        }
     }
 
     private static void RunSta(Action action)

@@ -271,7 +271,7 @@
                                                 Command="{Binding DataContext.MoveDesignDownCommand, RelativeSource={RelativeSource AncestorType=views:ActEditorView}}" CommandParameter="{Binding}">
                                             <TextBlock Text="&#xE70D;" Style="{StaticResource IconText}" FontSize="11" />
                                         </Button>
-                                        <Button Style="{StaticResource RemoveButton}"
+                                        <Button AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" Style="{StaticResource RemoveButton}"
                                                 Command="{Binding DataContext.RemoveDesignCommand, RelativeSource={RelativeSource AncestorType=views:ActEditorView}}" CommandParameter="{Binding}">
                                             <TextBlock Text="&#xE711;" Style="{StaticResource IconText}" FontSize="11" />
                                         </Button>
@@ -491,7 +491,7 @@
                         <DataTemplate DataType="{x:Type acts:LinkItem}">
                             <Border Style="{StaticResource ListRow}">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource RemoveButton}"
+                                    <Button AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" DockPanel.Dock="Right" Style="{StaticResource RemoveButton}"
                                             Command="{Binding DataContext.RemoveSupportingCommand, RelativeSource={RelativeSource AncestorType=views:ActEditorView}}" CommandParameter="{Binding}">
                                         <TextBlock Text="&#xE711;" Style="{StaticResource IconText}" FontSize="11" />
                                     </Button>
@@ -595,7 +595,7 @@
                                                 Command="{Binding DataContext.MoveNormativeDownCommand, RelativeSource={RelativeSource AncestorType=views:ActEditorView}}" CommandParameter="{Binding}">
                                             <TextBlock Text="&#xE70D;" Style="{StaticResource IconText}" FontSize="11" />
                                         </Button>
-                                        <Button Style="{StaticResource RemoveButton}"
+                                        <Button AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" Style="{StaticResource RemoveButton}"
                                                 Command="{Binding DataContext.RemoveNormativeCommand, RelativeSource={RelativeSource AncestorType=views:ActEditorView}}" CommandParameter="{Binding}">
                                             <TextBlock Text="&#xE711;" Style="{StaticResource IconText}" FontSize="11" />
                                         </Button>

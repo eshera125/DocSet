@@ -47,6 +47,10 @@ public sealed class ShellStatusBar : UserControl
         nameof(ActiveTaskSummary), typeof(string), typeof(ShellStatusBar),
         new PropertyMetadata("", OnChanged));
 
+    public static readonly DependencyProperty ActiveTaskDetailsProperty = DependencyProperty.Register(
+        nameof(ActiveTaskDetails), typeof(string), typeof(ShellStatusBar),
+        new PropertyMetadata("", OnChanged));
+
     public static readonly DependencyProperty IsTasksDrawerOpenProperty = DependencyProperty.Register(
         nameof(IsTasksDrawerOpen), typeof(bool), typeof(ShellStatusBar),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnChanged));
@@ -185,7 +189,8 @@ public sealed class ShellStatusBar : UserControl
         _tasksToggle.SetResourceReference(StyleProperty, "CompactToggleButton");
         AutomationProperties.SetAutomationId(_tasksToggle, "BackgroundTasksToggle");
         AutomationProperties.SetName(_tasksToggle, "Фоновые задачи");
-        _tasksToggle.Click += (_, _) => IsTasksDrawerOpen = _tasksToggle.IsChecked == true;
+        _tasksToggle.Checked += (_, _) => IsTasksDrawerOpen = true;
+        _tasksToggle.Unchecked += (_, _) => IsTasksDrawerOpen = false;
 
         var leftPanel = new StackPanel
         {
@@ -280,6 +285,12 @@ public sealed class ShellStatusBar : UserControl
         set => SetValue(ActiveTaskSummaryProperty, value);
     }
 
+    public string ActiveTaskDetails
+    {
+        get => (string)GetValue(ActiveTaskDetailsProperty);
+        set => SetValue(ActiveTaskDetailsProperty, value);
+    }
+
     public bool IsTasksDrawerOpen
     {
         get => (bool)GetValue(IsTasksDrawerOpenProperty);
@@ -324,7 +335,8 @@ public sealed class ShellStatusBar : UserControl
                 ? $"Выполняется задач: {ActiveTaskCount}"
                 : ActiveTaskSummary;
             _tasksToggleLabel.Text = summary.Length > 48 ? summary[..47] + "…" : summary;
-            _tasksToggle.ToolTip = summary + "\nНажмите, чтобы показать или остановить фоновые задачи.";
+            string details = string.IsNullOrWhiteSpace(ActiveTaskDetails) ? summary : ActiveTaskDetails;
+            _tasksToggle.ToolTip = details + "\nНажмите, чтобы показать или остановить фоновые задачи.";
         }
         else
         {

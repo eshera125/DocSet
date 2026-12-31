@@ -2,6 +2,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using DocSet.Application.Acts;
 using DocSet.Desktop.Controls;
 using DocSet.Desktop.Mvvm;
 using DocSet.Desktop.ViewModels;
@@ -13,19 +15,98 @@ namespace DocSet.Desktop.Tests;
 public sealed class UiFoundationH31Tests
 {
     [Fact]
+    public void Sidebar_preserves_navigation_and_preference_across_width_changes() => DesktopHarness.Sta(() =>
+    {
+        using var harness = new DesktopHarness();
+        var shell = harness.Shell;
+        shell.CreateObject("Объект навигации", "Адрес");
+        var group = Assert.Single(shell.ObjectGroups);
+        group.IsExpanded = false;
+        shell.Section = ShellSection.People;
+        shell.SetWindowWidth(900);
+        Assert.False(shell.IsSidebarCompact);
+
+        shell.SetWindowWidth(899);
+        Assert.True(shell.IsSidebarCompact);
+        Assert.False(UiSettings.Current.SidebarCollapsed);
+        Assert.False(shell.ShowSidebarToggle);
+        shell.SetWindowWidth(900);
+        Assert.False(shell.IsSidebarCompact);
+        Assert.True(shell.ShowSidebarToggle);
+
+        shell.ToggleSidebarCommand.Execute(null);
+        Assert.True(shell.IsSidebarCompact);
+        Assert.True(new UiSettings(Path.Combine(harness.Root, "ui-settings.json")).SidebarCollapsed);
+        shell.SetWindowWidth(899);
+        shell.SetWindowWidth(900);
+        Assert.True(shell.IsSidebarCompact);
+        Assert.Equal(ShellSection.People, shell.Section);
+        Assert.Same(group, Assert.Single(shell.ObjectGroups));
+        Assert.False(group.IsExpanded);
+        shell.ToggleSidebarCommand.Execute(null);
+        Assert.False(shell.IsSidebarCompact);
+        Assert.False(new UiSettings(Path.Combine(harness.Root, "ui-settings.json")).SidebarCollapsed);
+    });
+
+    [Fact]
+    public void Navigation_rail_remains_present_without_an_object() => DesktopHarness.Sta(() =>
+    {
+        EnsureWpfResources();
+        var previousConfirmDelete = SectionViewModel.ConfirmDelete;
+        using var harness = new DesktopHarness();
+        var window = new MainWindow { DataContext = harness.Shell };
+        try
+        {
+            var rail = (Border)window.FindName("NavigationRail");
+            Assert.False(harness.Shell.HasObject);
+            Assert.Equal(Visibility.Visible, rail.Visibility);
+        }
+        finally
+        {
+            window.DataContext = null;
+            window.Close();
+            SectionViewModel.ConfirmDelete = previousConfirmDelete;
+        }
+    });
+
+    [Fact]
     public void People_split_survives_resize_and_compact_switch() => DesktopHarness.Sta(() =>
     {
         EnsureWpfResources();
         var view = new PeopleView();
-        void Layout(double width)
+        void Layout(double width, double height = 700)
         {
-            view.Measure(new Size(width, 700));
-            view.Arrange(new Rect(0, 0, width, 700));
+            view.Measure(new Size(width, height));
+            view.Arrange(new Rect(0, 0, width, height));
             view.UpdateLayout();
         }
         Layout(900);
         var people = (RowDefinition)view.FindName("PeopleRow");
         var assignments = (RowDefinition)view.FindName("AssignmentsRow");
+        var splitter = (GridSplitter)view.FindName("PeopleSplitter");
+        void Drag(double delta)
+        {
+            splitter.RaiseEvent(new DragStartedEventArgs(0, 0) { RoutedEvent = Thumb.DragStartedEvent });
+            splitter.RaiseEvent(new DragDeltaEventArgs(0, delta) { RoutedEvent = Thumb.DragDeltaEvent });
+            splitter.RaiseEvent(new DragCompletedEventArgs(0, delta, false) { RoutedEvent = Thumb.DragCompletedEvent });
+            Layout(900);
+        }
+        double initial = people.ActualHeight;
+        Drag(40);
+        Assert.True(people.ActualHeight > initial);
+        Drag(-80);
+        Assert.True(people.ActualHeight < initial);
+        Drag(-2000);
+        Assert.InRange(people.ActualHeight, 159, 161);
+        Drag(2000);
+        Assert.InRange(assignments.ActualHeight, 189, 191);
+        Drag(-50);
+        var draggedPeopleHeight = people.Height;
+        var draggedAssignmentsHeight = assignments.Height;
+        Layout(420);
+        Layout(900);
+        Assert.Equal(draggedPeopleHeight, people.Height);
+        Assert.Equal(draggedAssignmentsHeight, assignments.Height);
         people.Height = new GridLength(3, GridUnitType.Star);
         assignments.Height = new GridLength(2, GridUnitType.Star);
         Layout(850);
@@ -37,6 +118,43 @@ public sealed class UiFoundationH31Tests
         Assert.Equal(3, people.Height.Value);
         Assert.Equal(2, assignments.Height.Value);
         Assert.True(people.ActualHeight > assignments.ActualHeight && assignments.ActualHeight >= 190);
+        Assert.Equal(160, people.MinHeight);
+        Assert.Equal(190, assignments.MinHeight);
+        Assert.Equal(GridResizeBehavior.PreviousAndNext, splitter.ResizeBehavior);
+        Assert.Equal(2, Grid.GetRow(splitter));
+        Assert.Equal(3, Grid.GetRow((DockPanel)view.FindName("AssignmentsPane")));
+        people.Height = new GridLength(2, GridUnitType.Star);
+        assignments.Height = new GridLength(3, GridUnitType.Star);
+        Layout(850);
+        Assert.True(assignments.ActualHeight > people.ActualHeight && people.ActualHeight >= 160);
+        Layout(850, 500);
+        Assert.Equal(Visibility.Visible, ((DockPanel)view.FindName("AssignmentsPane")).Visibility);
+        ((System.Windows.Controls.Primitives.ToggleButton)view.FindName("ShowAssignments")).IsChecked = false;
+        Assert.Equal(Visibility.Visible, ((RecordGridView)view.FindName("PersonRows")).Visibility);
+        Layout(850);
+        Assert.Equal(2, people.Height.Value);
+        Assert.Equal(3, assignments.Height.Value);
+    });
+
+    [Fact]
+    public void Inspector_section_matrix_preserves_width() => DesktopHarness.Sta(() =>
+    {
+        using var harness = new DesktopHarness();
+        var shell = harness.Shell;
+        shell.CreateObject("Объект инспектора", "Адрес");
+        shell.InspectorWidth = 510;
+        shell.IsInspectorOpen = true;
+        foreach (var section in Enum.GetValues<ShellSection>())
+        {
+            shell.Section = section;
+            Assert.Equal(section is ShellSection.Object or ShellSection.Schemes, shell.IsShellInspectorVisible);
+            Assert.True(shell.IsInspectorOpen);
+            Assert.Equal(510, shell.InspectorWidth);
+        }
+        shell.SetWindowWidth(420);
+        Assert.Equal(510, shell.InspectorWidth);
+        shell.SetWindowWidth(1360);
+        Assert.Equal(510, shell.InspectorWidth);
     });
 
     [Theory]
@@ -47,6 +165,28 @@ public sealed class UiFoundationH31Tests
     [InlineData(ToolbarLabelMode.IconAndLabel, 640, 11, true)]
     public void Toolbar_labels_follow_panel_width_and_font(ToolbarLabelMode mode, double width, double font, bool expected) =>
         Assert.Equal(expected, ActionLabels.Show(mode, width, font));
+
+    [Fact]
+    public void Act_editor_remove_buttons_expose_accessible_names()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..");
+        string source = File.ReadAllText(Path.Combine(root, "src/DocSet.Desktop/Views/ActEditorView.xaml"));
+        const string style = "Style=\"{StaticResource RemoveButton}\"";
+        const string accessibleName = "AutomationProperties.Name=\"{Binding ToolTip, RelativeSource={RelativeSource Self}}\"";
+        int count = 0;
+        for (int index = source.IndexOf(style, StringComparison.Ordinal); index >= 0;
+             index = source.IndexOf(style, index + style.Length, StringComparison.Ordinal))
+        {
+            int tagStart = source.LastIndexOf("<Button", index, StringComparison.Ordinal);
+            int tagEnd = source.IndexOf('>', index);
+            Assert.True(tagStart >= 0 && tagEnd > tagStart);
+            string tag = source[tagStart..(tagEnd + 1)];
+            Assert.Contains(accessibleName, tag, StringComparison.Ordinal);
+            count++;
+        }
+        Assert.Equal(5, count);
+        Assert.Contains("<Setter Property=\"ToolTip\" Value=\"Убрать из акта (библиотека не меняется)\" />", source, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void UiSettings_defaults_to_Compact_and_persists_all_independent_appearance_settings()
@@ -63,9 +203,7 @@ public sealed class UiFoundationH31Tests
             Assert.False(settings.ComfortableRows);
             Assert.True(settings.InspectorCollapsed);
             Assert.False(settings.BackgroundPanelExpanded);
-            Assert.Contains("Компактный", settings.FormatAppearanceSummary(), StringComparison.Ordinal);
-            Assert.Contains("12 DIP", settings.FormatAppearanceSummary(), StringComparison.Ordinal);
-            Assert.DoesNotContain("пт", settings.FormatAppearanceSummary(), StringComparison.OrdinalIgnoreCase);
+            Assert.Equal("Компактный · 25 DIP · 9 пт (12 DIP)", settings.FormatAppearanceSummary());
             Assert.DoesNotContain("Compact", settings.FormatAppearanceSummary(), StringComparison.OrdinalIgnoreCase);
 
             // Независимые изменения каждой оси
@@ -113,6 +251,50 @@ public sealed class UiFoundationH31Tests
     }
 
     [Fact]
+    public void UiSettings_formats_all_font_sizes_in_points_with_DIP_in_parentheses()
+    {
+        Assert.Equal("8,25 пт (11 DIP)", UiSettings.FormatFontSize(11.0));
+        Assert.Equal("9 пт (12 DIP)", UiSettings.FormatFontSize(12.0));
+        Assert.Equal("9,75 пт (13 DIP)", UiSettings.FormatFontSize(13.0));
+        Assert.Equal("10,5 пт (14 DIP)", UiSettings.FormatFontSize(14.0));
+        Assert.Equal("11,25 пт (15 DIP)", UiSettings.FormatFontSize(15.0));
+        Assert.Equal("12 пт (16 DIP)", UiSettings.FormatFontSize(16.0));
+        Assert.Equal("12 пт (16 DIP)", UiSettings.FormatFontSize(99.0));
+        Assert.Equal("9 пт (12 DIP)", UiSettings.FormatFontSize(double.NaN));
+
+        foreach (double size in UiSettings.AllowedBaseFontSizes)
+        {
+            string formatted = UiSettings.FormatFontSize(size);
+            string label = UiSettings.FontSizeLabel(size);
+            Assert.StartsWith(formatted, label, StringComparison.Ordinal);
+            Assert.Contains($"({size:0} DIP)", formatted, StringComparison.Ordinal);
+            Assert.True(formatted.IndexOf("пт", StringComparison.Ordinal) <
+                formatted.IndexOf("DIP", StringComparison.Ordinal), formatted);
+        }
+    }
+
+    [Fact]
+    public void Appearance_settings_surfaces_share_the_single_font_size_formatter()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..");
+        foreach (string relative in new[]
+        {
+            "src/DocSet.Desktop/Views/AppearanceSettingsDialog.cs",
+            "src/DocSet.Desktop/Views/SettingsCenterWindow.cs",
+        })
+        {
+            string source = File.ReadAllText(Path.Combine(root, relative));
+            Assert.Contains("UiSettings.FontSizeLabel(value)", source, StringComparison.Ordinal);
+            Assert.Contains("12 DIP = 9 пт, 16 DIP = 12 пт", source, StringComparison.Ordinal);
+            foreach (double size in UiSettings.AllowedBaseFontSizes)
+                Assert.DoesNotContain($"{size:0} DIP (", source, StringComparison.Ordinal);
+        }
+        string menuSource = File.ReadAllText(Path.Combine(root, "src/DocSet.Desktop/MainWindow.xaml"));
+        foreach (double size in UiSettings.AllowedBaseFontSizes)
+            Assert.DoesNotContain($"{size:0} DIP (", menuSource, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UiSettings_preserves_compatibility_with_legacy_ComfortableRows_profile()
     {
         string dir = Path.Combine(Path.GetTempPath(), "docset-h31-legacy-" + Guid.NewGuid().ToString("N"));
@@ -143,6 +325,27 @@ public sealed class UiFoundationH31Tests
     }
 
     [Fact]
+    public void Shell_inspector_notifications_observe_synchronized_settings() => DesktopHarness.Sta(() =>
+    {
+        using var harness = new DesktopHarness();
+        var shell = harness.Shell;
+        int notifications = 0;
+        shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(shell.IsInspectorOpen) or nameof(shell.IsInspectorVisible) or nameof(shell.InspectorWidth))
+            {
+                Assert.Equal(!shell.IsInspectorOpen, UiSettings.Current.InspectorCollapsed);
+                Assert.Equal(shell.InspectorWidth, UiSettings.Current.InspectorWidth);
+                notifications++;
+            }
+        };
+        shell.IsInspectorOpen = true;
+        shell.InspectorWidth = 510;
+        shell.IsInspectorOpen = false;
+        Assert.True(notifications >= 5);
+    });
+
+    [Fact]
     public void ShellViewModel_tracks_inspector_background_drawer_and_responsive_width() => DesktopHarness.Sta(() =>
     {
         using var harness = new DesktopHarness();
@@ -151,7 +354,8 @@ public sealed class UiFoundationH31Tests
         Assert.False(shell.IsInspectorOpen);
         Assert.False(shell.IsInspectorVisible);
         Assert.False(shell.IsBackgroundTasksOpen);
-        Assert.Equal("Нет активных фоновых задач.", shell.BackgroundTaskSummary);
+        Assert.Equal("", shell.BackgroundTaskSummary);
+        Assert.Equal("", shell.ActiveTaskDetails);
 
         shell.CreateObject("Объект H31", "ул. Тестовая, 1");
         Assert.True(shell.HasObject);
@@ -205,7 +409,7 @@ public sealed class UiFoundationH31Tests
     });
 
     [Fact]
-    public void MainWindow_keeps_all_categories_under_one_menu_and_uses_DIP_font_labels() => DesktopHarness.Sta(() =>
+    public void MainWindow_keeps_all_categories_under_one_menu_and_uses_point_font_labels() => DesktopHarness.Sta(() =>
     {
         EnsureWpfResources();
         var previousConfirmDelete = SectionViewModel.ConfirmDelete;
@@ -224,8 +428,10 @@ public sealed class UiFoundationH31Tests
             {
                 var item = EnumerateMenu(topMenu).Single(m => AutomationProperties.GetAutomationId(m) == $"MenuFont{size:0}");
                 string header = Assert.IsType<string>(item.Header);
-                Assert.Contains($"{size:0} DIP", header, StringComparison.Ordinal);
-                Assert.DoesNotContain("пт", header, StringComparison.OrdinalIgnoreCase);
+                Assert.Equal(UiSettings.FontSizeLabel(size), header);
+                Assert.StartsWith(UiSettings.FormatFontSize(size), header, StringComparison.Ordinal);
+                Assert.True(header.IndexOf("пт", StringComparison.Ordinal) <
+                    header.IndexOf("DIP", StringComparison.Ordinal), header);
             }
 
             harness.Shell.SetWindowWidth(520);
@@ -306,10 +512,10 @@ public sealed class UiFoundationH31Tests
         density.Items.Add(Menu("MenuDensity30", "Комфортный (30 DIP)", "30", checkable: true));
         density.Items.Add(Menu("MenuDensity34", "Увеличенный (34 DIP)", "34", checkable: true));
         var font = Menu("MenuViewFontSize", "Размер текста");
-        font.Items.Add(Menu("MenuFont11", "11 DIP (мелкий)", "11", checkable: true));
-        font.Items.Add(Menu("MenuFont12", "12 DIP (Компактный)", "12", checkable: true));
-        font.Items.Add(Menu("MenuFont13", "13 DIP (стандартный)", "13", checkable: true));
-        font.Items.Add(Menu("MenuFont14", "14 DIP (крупный)", "14", checkable: true));
+        font.Items.Add(Menu("MenuFont11", UiSettings.FontSizeLabel(11.0), "11", checkable: true));
+        font.Items.Add(Menu("MenuFont12", UiSettings.FontSizeLabel(12.0), "12", checkable: true));
+        font.Items.Add(Menu("MenuFont13", UiSettings.FontSizeLabel(13.0), "13", checkable: true));
+        font.Items.Add(Menu("MenuFont14", UiSettings.FontSizeLabel(14.0), "14", checkable: true));
         view.Items.Add(theme);
         view.Items.Add(density);
         view.Items.Add(font);
@@ -336,6 +542,94 @@ public sealed class UiFoundationH31Tests
         Assert.True(byId["MenuViewSidebar"].IsChecked);
         Assert.True(byId["MenuViewInspector"].IsChecked);
         Assert.True(byId["MenuViewBackgroundTasks"].IsChecked);
+        foreach (var section in Enum.GetValues<ShellSection>())
+        {
+            harness.Shell.Section = section;
+            MainWindow.SyncApplicationMenuState(menu, UiSettings.Current, harness.Shell);
+            Assert.Equal(section is ShellSection.Object or ShellSection.Schemes or ShellSection.Materials,
+                byId["MenuViewInspector"].IsEnabled);
+            Assert.Equal(section is ShellSection.Object or ShellSection.Schemes, byId["MenuViewInspector"].IsChecked);
+            Assert.True(harness.Shell.IsInspectorOpen);
+        }
+        harness.Shell.Section = ShellSection.Materials;
+        harness.Shell.Materials.IsSelectedDocumentsTableMode = true;
+        MainWindow.SyncApplicationMenuState(menu, UiSettings.Current, harness.Shell);
+        Assert.False(byId["MenuViewInspector"].IsEnabled);
+        harness.Shell.Materials.IsSelectedDocumentsTableMode = false;
+        MainWindow.SyncApplicationMenuState(menu, UiSettings.Current, harness.Shell);
+        Assert.True(byId["MenuViewInspector"].IsEnabled);
+        Assert.True(harness.Shell.IsInspectorOpen);
+    });
+
+    [Theory]
+    [InlineData(420)]
+    [InlineData(1360)]
+    public void Acts_inspector_menu_requires_selection_and_tracks_panel_visibility(double width) => DesktopHarness.Sta(() =>
+    {
+        EnsureWpfResources();
+        var previousConfirmDelete = SectionViewModel.ConfirmDelete;
+        using var harness = new DesktopHarness();
+        var shell = harness.Shell;
+        shell.CreateObject("Объект актов", "Адрес");
+        shell.IsInspectorOpen = true;
+        shell.Section = ShellSection.Acts;
+        var window = new MainWindow { DataContext = shell, Width = width, Height = 700 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var topMenu = (Menu)window.FindName("TopMenuBar");
+            var menu = EnumerateMenu(topMenu).Single(m => AutomationProperties.GetAutomationId(m) == "MenuViewInspector");
+            var panel = (FrameworkElement)window.ActsView.FindName("DetailsPanel");
+            void OpenMenu() => topMenu.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent));
+            void ClickMenu() => menu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+            Assert.Empty(shell.Acts.Editor.Rows);
+            bool collapsed = UiSettings.Current.InspectorCollapsed;
+            OpenMenu();
+            Assert.False(menu.IsEnabled);
+            Assert.False(menu.IsChecked);
+            ClickMenu();
+            Assert.Equal(collapsed, UiSettings.Current.InspectorCollapsed);
+
+            var row = new ActRow();
+            shell.Acts.LoadRows([row]);
+            shell.Acts.SelectRow(row);
+            window.UpdateLayout();
+            OpenMenu();
+            Assert.True(menu.IsEnabled);
+            Assert.Equal(panel.IsVisible, menu.IsChecked);
+            if (width >= 860)
+            {
+                window.ActsView.ToggleInspectorFullscreen();
+                window.UpdateLayout();
+                OpenMenu();
+                Assert.True(panel.IsVisible);
+                Assert.True(menu.IsChecked);
+                window.ActsView.ToggleInspectorFullscreen();
+                window.UpdateLayout();
+            }
+            ClickMenu();
+            window.UpdateLayout();
+            OpenMenu();
+            Assert.Equal(panel.IsVisible, menu.IsChecked);
+            Assert.NotEqual(width >= 860, panel.IsVisible);
+
+            shell.Acts.SelectRow(null);
+            window.UpdateLayout();
+            collapsed = UiSettings.Current.InspectorCollapsed;
+            OpenMenu();
+            Assert.False(menu.IsEnabled);
+            Assert.False(menu.IsChecked);
+            ClickMenu();
+            Assert.Equal(collapsed, UiSettings.Current.InspectorCollapsed);
+        }
+        finally
+        {
+            window.DataContext = null;
+            window.Close();
+            SectionViewModel.ConfirmDelete = previousConfirmDelete;
+        }
     });
 
     [Fact]
@@ -422,10 +716,21 @@ public sealed class UiFoundationH31Tests
             StatusText = "Сохранено",
             DraftStatusText = "Черновик актуален",
             ActiveTaskCount = 2,
+            ActiveTaskSummary = "Проверка актов…",
+            ActiveTaskDetails = "Пакетный выпуск: Проверка актов…\nРаспознавание: Лист 2 из 5",
             IsTasksDrawerOpen = false,
         };
         var drawer = FindLogical<Border>(statusBar)
             .Single(b => AutomationProperties.GetAutomationId(b) == "BackgroundTasksDrawer");
+        var tasksToggle = FindLogical<ToggleButton>(statusBar)
+            .Single(b => AutomationProperties.GetAutomationId(b) == "BackgroundTasksToggle");
+        Assert.Equal(Visibility.Visible, tasksToggle.Visibility);
+        Assert.Equal(Visibility.Collapsed, drawer.Visibility);
+        string tooltip = Assert.IsType<string>(tasksToggle.ToolTip);
+        Assert.Contains("Пакетный выпуск: Проверка актов…", tooltip);
+        Assert.Contains("Распознавание: Лист 2 из 5", tooltip);
+        tasksToggle.RaiseEvent(new RoutedEventArgs(System.Windows.Input.Mouse.MouseEnterEvent));
+        Assert.False(statusBar.IsTasksDrawerOpen);
         Assert.Equal(Visibility.Collapsed, drawer.Visibility);
         statusBar.IsTasksDrawerOpen = true;
         Assert.Equal(Visibility.Visible, drawer.Visibility);

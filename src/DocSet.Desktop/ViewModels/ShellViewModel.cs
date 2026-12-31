@@ -265,10 +265,12 @@ public sealed class ShellViewModel : ObservableBase, IDisposable
         get => _inspectorOpen;
         set
         {
-            if (SetField(ref _inspectorOpen, value))
+            if (_inspectorOpen != value)
             {
-                if (!value) IsInspectorFullscreen = false;
+                _inspectorOpen = value;
                 UiSettings.Current.InspectorCollapsed = !value;
+                if (!value) IsInspectorFullscreen = false;
+                OnPropertyChanged(nameof(IsInspectorOpen));
                 OnPropertyChanged(nameof(IsInspectorVisible));
                 OnPropertyChanged(nameof(IsShellInspectorVisible));
                 ToggleInspectorFullscreenCommand.RaiseCanExecuteChanged();
@@ -294,8 +296,12 @@ public sealed class ShellViewModel : ObservableBase, IDisposable
         set
         {
             double normalized = UiSettings.NormalizeInspectorWidth(value);
-            if (SetField(ref _inspectorWidth, normalized))
+            if (_inspectorWidth != normalized)
+            {
+                _inspectorWidth = normalized;
                 UiSettings.Current.InspectorWidth = normalized;
+                OnPropertyChanged(nameof(InspectorWidth));
+            }
         }
     }
 
@@ -346,11 +352,16 @@ public sealed class ShellViewModel : ObservableBase, IDisposable
         get
         {
             var running = BackgroundTasks.FirstOrDefault(task => task.IsRunning);
-            if (running is not null)
-                return string.IsNullOrWhiteSpace(running.Detail) ? running.Title : running.Detail;
-            return "Нет активных фоновых задач.";
+            if (running is null)
+                return "";
+            return string.IsNullOrWhiteSpace(running.Detail) ? running.Title : running.Detail;
         }
     }
+
+    /// <summary>Подробный список идущих задач (название и подробность) для подсказки индикатора в строке состояния.</summary>
+    public string ActiveTaskDetails => string.Join(Environment.NewLine, BackgroundTasks
+        .Where(task => task.IsRunning)
+        .Select(task => string.IsNullOrWhiteSpace(task.Detail) ? task.Title : $"{task.Title}: {task.Detail}"));
 
     public BackgroundTaskItem StartBackgroundTask(string category, string title, string detail, Action? cancel = null, bool isModal = false)
     {
@@ -416,6 +427,7 @@ public sealed class ShellViewModel : ObservableBase, IDisposable
         OnPropertyChanged(nameof(HasBackgroundTaskItems));
         OnPropertyChanged(nameof(HasCompletedBackgroundTasks));
         OnPropertyChanged(nameof(BackgroundTaskSummary));
+        OnPropertyChanged(nameof(ActiveTaskDetails));
         CancelBackgroundTasksCommand.RaiseCanExecuteChanged();
         ClearCompletedBackgroundTasksCommand.RaiseCanExecuteChanged();
     }

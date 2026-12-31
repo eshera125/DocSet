@@ -48,6 +48,11 @@ internal sealed partial class SliceBenchRunner
         AddText("Масштаб окна", $"{VisualTreeHelper.GetDpi(window).DpiScaleX:P0}", "фактический DPI окна");
         await Shot("00-start.png");
         await ReviewStartupAsync();
+        var startupRail = (Border)window.FindName("NavigationRail");
+        var startupLinks = ExcelGridController.FindVisualChildren<Button>(startupRail).ToArray();
+        Check("Навигация доступна без открытого объекта", startupRail.IsVisible && startupRail.ActualWidth > 0 &&
+            startupLinks.Length == Enum.GetValues<ShellSection>().Length &&
+            startupLinks.All(b => !b.IsEnabled && b.ToolTip != null && ToolTipService.GetShowOnDisabled(b)), "");
         await CreateReviewObjectAsync();
         await NavigateUiAsync(ShellSection.Acts);
         await Shot("01-empty-acts.png");
@@ -80,9 +85,62 @@ internal sealed partial class SliceBenchRunner
                 links.Length == Enum.GetValues<ShellSection>().Length &&
                 links.All(b => b.ToolTip != null) && links.Count(b => Equals(b.Tag, true)) == 1 &&
                 links.Any(b => Equals(b.Tag, true) && b.CommandParameter is ShellSection.Acts), "");
+            bool compact = width < 900;
+            var linkText = links.Select(b => (Button: b, Link: (SectionLink)b.DataContext,
+                Text: ExcelGridController.FindVisualChildren<TextBlock>(b).ToArray())).ToArray();
+            var glyphs = linkText.Select(item => item.Text.SingleOrDefault(t => t.Text == item.Link.Glyph)).ToArray();
+            var groups = ExcelGridController.FindVisualChildren<TextBlock>(rail)
+                .Where(t => t.Text is "ОБЪЕКТ" or "СПРАВОЧНИКИ").ToArray();
+            var selected = links.FirstOrDefault(b => Equals(b.Tag, true));
+            Check($"Навигация: подписи и акцент {theme} {width}",
+                linkText.All(item => item.Text.Any(t => t.Text == item.Link.Title && t.IsVisible == !compact)) &&
+                groups.Length == 2 && groups.All(t => t.IsVisible == !compact) &&
+                glyphs.All(g => g is { IsVisible: true }) &&
+                glyphs.Select(g => g!.TransformToAncestor(rail).Transform(new Point(0, 0)).X)
+                    .All(x => Math.Abs(x - glyphs[0]!.TransformToAncestor(rail).Transform(new Point(0, 0)).X) < 1) &&
+                selected is { BorderThickness.Left: > 0, BorderBrush: SolidColorBrush } &&
+                selected.BorderBrush is SolidColorBrush accent && rail.Background is SolidColorBrush railBrush &&
+                Contrast(accent.Color, railBrush.Color) >= 3, "");
             await Shot($"top-{theme}-{width}.png");
         }
+        foreach (var theme in new[] { UiTheme.Dark, UiTheme.Light })
+        {
+            UiSettings.Current.Theme = theme;
+            ((App)System.Windows.Application.Current).ApplyAppearance();
+            window.Width = 420;
+            window.Height = 340;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var rail = (Border)window.FindName("NavigationRail");
+            var viewport = ExcelGridController.FindVisualChildren<ScrollContentPresenter>(rail).Single();
+            var links = ExcelGridController.FindVisualChildren<Button>(rail).Where(b => b.IsVisible).ToArray();
+            Check($"Навигация: границы значков {theme} 420x340",
+                Math.Abs(window.ActualWidth - 420) < 2 && Math.Abs(window.ActualHeight - 340) < 2 &&
+                links.Length == Enum.GetValues<ShellSection>().Length && links.All(button =>
+                {
+                    var link = (SectionLink)button.DataContext;
+                    var glyph = ExcelGridController.FindVisualChildren<TextBlock>(button)
+                        .SingleOrDefault(t => t.Text == link.Glyph);
+                    if (glyph is not { IsVisible: true } || glyph.ActualWidth <= 0 || glyph.ActualHeight <= 0)
+                        return false;
+                    var glyphBounds = new Rect(glyph.RenderSize);
+                    for (DependencyObject? ancestor = VisualTreeHelper.GetParent(glyph); ancestor != null;
+                         ancestor = VisualTreeHelper.GetParent(ancestor))
+                    {
+                        if (ancestor is UIElement element &&
+                            !new Rect(element.RenderSize).Contains(glyph.TransformToAncestor(element).TransformBounds(glyphBounds)))
+                            return false;
+                        if (ancestor == viewport)
+                            return true;
+                    }
+                    return false;
+                }), "");
+        }
+        window.Width = 1360;
+        window.Height = 850;
         shell.IsSidebarCollapsed = savedSidebar;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Навигация: восстановление окна 1360x850",
+            Math.Abs(window.ActualWidth - 1360) < 2 && Math.Abs(window.ActualHeight - 850) < 2, "");
         await NavigateUiAsync(ShellSection.Materials);
         await Shot("02-empty-materials.png");
         await CreateReviewMaterialAsync();
@@ -103,10 +161,227 @@ internal sealed partial class SliceBenchRunner
             Check($"Минимальная ширина {section}", Math.Abs(window.ActualWidth - 420) < 2 &&
                 timer.Elapsed < TimeSpan.FromSeconds(2) && shell.Section == section &&
                 shell.IsShellInspectorVisible == (shell.IsInspectorOpen && section is ShellSection.Object or ShellSection.Schemes), timer.Elapsed.ToString());
+            bool wasOpen = shell.IsInspectorOpen;
+            shell.IsInspectorOpen = false;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var workspace = (Grid)window.FindName("WorkspaceViews");
+            var railBounds = ((Border)window.FindName("NavigationRail")).TransformToAncestor(window)
+                .TransformBounds(new Rect(((Border)window.FindName("NavigationRail")).RenderSize));
+            var workspaceBounds = workspace.TransformToAncestor(window).TransformBounds(new Rect(workspace.RenderSize));
+            var visibleViews = workspace.Children.OfType<FrameworkElement>().Where(v => v.IsVisible).ToArray();
+            var grids = ExcelGridController.FindVisualChildren<DataGrid>(workspace).Where(g => g.IsVisible).ToArray();
+            bool expectedGrid = section switch
+            {
+                ShellSection.Object => grids.Length == 0,
+                ShellSection.Acts => grids.Any(g => g.Name == "ActsGrid"),
+                ShellSection.Schemes => grids.Any(g => g.Name == "SchemesGrid"),
+                ShellSection.Materials => shell.Materials.ObjectMaterials is { } materials && grids.Any(g => ReferenceEquals(g.DataContext, materials)),
+                ShellSection.Design => shell.Design is { } design && grids.Any(g => ReferenceEquals(g.DataContext, design.Grid)),
+                ShellSection.Normative => shell.Normative is { } normative && grids.Any(g => ReferenceEquals(g.DataContext, normative.Grid)),
+                ShellSection.People => shell.People is { } people && grids.Any(g => ReferenceEquals(g.DataContext, people.Persons)),
+                ShellSection.Organizations => shell.Organizations is { } organizations && grids.Any(g => ReferenceEquals(g.DataContext, organizations.Grid)),
+                _ => false,
+            };
+            bool scrollingWorks = true;
+            foreach (var grid in grids)
+            {
+                var scroll = ExcelGridController.FindVisualChildren<ScrollViewer>(grid).FirstOrDefault();
+                if (scroll == null || scroll.ViewportWidth <= 0) { scrollingWorks = false; continue; }
+                if (scroll.ExtentWidth <= scroll.ViewportWidth + 1) continue;
+                double originalOffset = scroll.HorizontalOffset;
+                scroll.ScrollToHorizontalOffset(0);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                scroll.ScrollToHorizontalOffset(scroll.ScrollableWidth);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                scrollingWorks &= scroll.HorizontalOffset > 0;
+                scroll.ScrollToHorizontalOffset(originalOffset);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            }
+            Check($"Доступность рабочей области {section} 420 DIP", workspaceBounds.Width > 0 && workspaceBounds.Height > 0 &&
+                expectedGrid && scrollingWorks &&
+                railBounds.Right <= workspaceBounds.Left + 1 && visibleViews.Length == 1 &&
+                visibleViews[0].ActualWidth > 0 && visibleViews[0].ActualHeight > 0 &&
+                new Rect(workspace.RenderSize).Contains(visibleViews[0].TransformToAncestor(workspace)
+                    .TransformBounds(new Rect(visibleViews[0].RenderSize))) && grids.All(grid =>
+                {
+                    var bounds = grid.TransformToAncestor(workspace).TransformBounds(new Rect(grid.RenderSize));
+                    var scroll = ExcelGridController.FindVisualChildren<ScrollViewer>(grid).FirstOrDefault();
+                    return bounds.Width > 0 && bounds.Height > 0 && new Rect(workspace.RenderSize).Contains(bounds) &&
+                        grids.Where(other => other != grid).All(other => !bounds.IntersectsWith(
+                            other.TransformToAncestor(workspace).TransformBounds(new Rect(other.RenderSize)))) &&
+                        scroll != null && scroll.ViewportWidth > 0 &&
+                        (scroll.ExtentWidth <= scroll.ViewportWidth + 1 || scroll.ScrollableWidth > 0);
+                }), $"Видимых таблиц: {grids.Length}");
+            shell.IsInspectorOpen = wasOpen;
             window.Width = 1360;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Check($"Восстановление ширины {section}", shell.Section == section && Math.Abs(window.ActualWidth - 1360) < 2, "");
         }
+
+        await NavigateUiAsync(ShellSection.Materials);
+        window.Width = 420;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var materialsView = window.MaterialsView;
+        var materialInspector = (FrameworkElement)materialsView.FindName("MaterialInspectorPane");
+        var materialsCenter = (ColumnDefinition)materialsView.FindName("MainAreaColumn");
+        var topMenu = (Menu)window.FindName("TopMenuBar");
+        if (materialInspector.IsVisible)
+            await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        bool globalInspectorOpen = shell.IsInspectorOpen;
+        bool globalInspectorCollapsed = UiSettings.Current.InspectorCollapsed;
+        await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        Check("Меню открывает инспектор материалов на 420 DIP", materialInspector.IsVisible &&
+            materialsCenter.ActualWidth < 1 && shell.IsInspectorOpen == globalInspectorOpen &&
+            UiSettings.Current.InspectorCollapsed == globalInspectorCollapsed, "");
+        var materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        Check("Галочка меню показывает открытый инспектор материалов", materialMenuItem.IsChecked, "");
+        await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        Check("Меню закрывает инспектор материалов на 420 DIP", !materialInspector.IsVisible &&
+            materialsCenter.ActualWidth > 0 && shell.IsInspectorOpen == globalInspectorOpen &&
+            UiSettings.Current.InspectorCollapsed == globalInspectorCollapsed, "");
+        materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        Check("Галочка меню показывает закрытый инспектор материалов", !materialMenuItem.IsChecked, "");
+        topMenu.Items.OfType<MenuItem>().Single().IsSubmenuOpen = false;
+        foreach (double width in new[] { 420d, 1360d })
+        {
+            window.Width = width;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            if (!materialInspector.IsVisible)
+                await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            bool visibleBeforeDocuments = materialInspector.IsVisible;
+            bool checkedBeforeDocuments = materialMenuItem.IsChecked;
+            bool shellBeforeDocuments = shell.IsInspectorOpen;
+            bool collapsedBeforeDocuments = UiSettings.Current.InspectorCollapsed;
+            foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;
+            shell.Materials.IsSelectedDocumentsTableMode = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            materialMenuItem = await ExpandTopMenuPathAsync(topMenu, true, "MenuCategoryView", "MenuViewInspector");
+            bool disabledInDocuments = !materialMenuItem.IsEnabled && !materialMenuItem.IsChecked && !materialInspector.IsVisible;
+            materialMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;
+            shell.Materials.IsSelectedDocumentsTableMode = false;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            Check($"Инспектор материалов после таблицы документов {width} DIP",
+                visibleBeforeDocuments && checkedBeforeDocuments && disabledInDocuments && materialMenuItem.IsEnabled &&
+                materialInspector.IsVisible && materialMenuItem.IsChecked && shell.IsInspectorOpen == shellBeforeDocuments &&
+                UiSettings.Current.InspectorCollapsed == collapsedBeforeDocuments, "");
+            foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;
+        }
+        window.Width = 420;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await NavigateUiAsync(ShellSection.Acts);
+        Select(Acts.Editor.Rows[0]);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var actsView = window.ActsView;
+        var actsGrid = (DataGrid)actsView.FindName("ActsGrid");
+        var actsDetails = (FrameworkElement)actsView.FindName("DetailsPanel");
+        if (actsView.IsInspectorOpen)
+            await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        Check("Меню открывает инспектор актов на 420 DIP", actsView.IsInspectorOpen && actsDetails.IsVisible && !actsGrid.IsVisible, "");
+        await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        Check("Меню закрывает инспектор актов и возвращает таблицу", !actsView.IsInspectorOpen && !actsDetails.IsVisible &&
+            actsGrid.IsVisible && actsGrid.ActualWidth > 0, "");
+        foreach (bool closeFromMenu in new[] { true, false })
+        {
+            actsView.IsInspectorOpen = true;
+            window.Width = 1360;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            shell.IsInspectorOpen = true;
+            actsView.IsInspectorOpen = true;
+            if (closeFromMenu)
+                await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            else
+                actsView.CloseInspector();
+            window.Width = 420;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Check($"Инспектор актов остаётся закрытым после расширения и сужения ({closeFromMenu})",
+                !actsView.IsInspectorOpen && !actsDetails.IsVisible && actsGrid.IsVisible && actsGrid.ActualWidth > 0, "");
+            shell.IsInspectorOpen = false;
+        }
+        window.Width = 1360;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+        bool inspectorWasOpen = shell.IsInspectorOpen;
+        double savedInspectorWidth = shell.InspectorWidth;
+        foreach (var section in new[] { ShellSection.Acts, ShellSection.Materials })
+        {
+            await NavigateUiAsync(section);
+            shell.InspectorWidth = 510;
+            shell.IsInspectorOpen = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            bool IsSectionInspectorVisible() => section == ShellSection.Acts
+                ? actsView.IsInspectorOpen && actsDetails.IsVisible
+                : materialInspector.IsVisible;
+            bool initiallyVisible = IsSectionInspectorVisible();
+            await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            bool closed = !shell.IsInspectorOpen && UiSettings.Current.InspectorCollapsed && !IsSectionInspectorVisible();
+            await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            Check($"Меню закрывает и открывает инспектор {section} на 1360 DIP",
+                initiallyVisible && closed && shell.IsInspectorOpen && !UiSettings.Current.InspectorCollapsed &&
+                IsSectionInspectorVisible() && shell.InspectorWidth == 510 && UiSettings.Current.InspectorWidth == 510, "");
+            await NavigateUiAsync(ShellSection.Design);
+            var disabledInspector = await ExpandTopMenuPathAsync(topMenu, true, "MenuCategoryView", "MenuViewInspector");
+            Check($"Команда инспектора недоступна и не отмечена после {section}",
+                !disabledInspector.IsEnabled && !disabledInspector.IsChecked, "");
+            foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;
+            await NavigateUiAsync(section);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var sectionColumn = (ColumnDefinition)(section == ShellSection.Acts
+                ? actsView.FindName("EditorColumn") : materialsView.FindName("InspectorColumn"));
+            Check($"Фактическая ширина инспектора {section} после переключения", IsSectionInspectorVisible() &&
+                Math.Abs(sectionColumn.ActualWidth - 510) < 2 && shell.InspectorWidth == 510, "");
+        }
+
+        shell.InspectorWidth = 510;
+        shell.IsInspectorOpen = true;
+        foreach (var section in Enum.GetValues<ShellSection>())
+        {
+            await NavigateUiAsync(section);
+            Check($"Инспектор раздела {section}",
+                shell.IsShellInspectorVisible == (section is ShellSection.Object or ShellSection.Schemes) &&
+                shell.IsInspectorOpen && shell.InspectorWidth == 510, "");
+        }
+        await NavigateUiAsync(ShellSection.Object);
+        var centerColumn = (ColumnDefinition)window.FindName("WorkspaceCenterColumn");
+        var inspectorColumn = (ColumnDefinition)window.FindName("ShellInspectorColumn");
+        window.Width = 420;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Инспектор на 420 DIP занимает рабочую область", centerColumn.ActualWidth < 1 && inspectorColumn.ActualWidth > 0, "");
+        var inspector = (FrameworkElement)window.FindName("ShellInspector");
+        var closeButton = ExcelGridController.FindVisualChildren<Button>(inspector)
+            .SingleOrDefault(b => AutomationProperties.GetAutomationId(b) == "InspectorCloseButton");
+        bool closeAccessible = closeButton is { IsVisible: true, IsEnabled: true } &&
+            closeButton.ActualWidth > 0 && closeButton.ActualHeight > 0 &&
+            new Rect(inspector.RenderSize).Contains(closeButton.TransformToAncestor(inspector).TransformBounds(new Rect(closeButton.RenderSize))) &&
+            new Rect(window.RenderSize).Contains(closeButton.TransformToAncestor(window).TransformBounds(new Rect(closeButton.RenderSize)));
+        var closeProvider = closeAccessible && closeButton != null
+            ? new ButtonAutomationPeer(closeButton).GetPattern(PatternInterface.Invoke) as IInvokeProvider : null;
+        closeProvider?.Invoke();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Закрытие инспектора на 420 DIP возвращает центр", closeProvider != null && !shell.IsInspectorOpen &&
+            centerColumn.ActualWidth > 0 && inspectorColumn.ActualWidth < 1, "");
+        shell.IsInspectorOpen = true;
+        window.Width = 1360;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Ширина инспектора восстанавливается после сужения", centerColumn.ActualWidth > 0 &&
+            Math.Abs(inspectorColumn.ActualWidth - 510) < 2 && shell.InspectorWidth == 510, "");
+        window.Width = 960;
+        shell.IsSidebarCollapsed = false;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        double expandedWidth = inspectorColumn.ActualWidth;
+        shell.IsSidebarCollapsed = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Инспектор пересчитывается при сворачивании навигации",
+            double.IsFinite(expandedWidth) && double.IsFinite(inspectorColumn.ActualWidth) &&
+            inspectorColumn.ActualWidth > expandedWidth && shell.InspectorWidth == 510, "");
+        shell.IsSidebarCollapsed = savedSidebar;
+        window.Width = 1360;
+        shell.InspectorWidth = savedInspectorWidth;
+        shell.IsInspectorOpen = inspectorWasOpen;
 
         await NavigateUiAsync(ShellSection.Schemes);
         shell.Schemes.OpenFindCommand.Execute(null);
@@ -151,6 +426,7 @@ internal sealed partial class SliceBenchRunner
         }
         await ReviewCompactDetailsAsync();
         await ReviewAppearanceAsync();
+        await ReviewFontScaleAsync();
         // Windows can cap the requested window width on a small virtual display.
         // Give the split views room for both panels using the normal navigation toggle.
         bool wasCollapsed = shell.IsSidebarCollapsed;
@@ -275,15 +551,17 @@ internal sealed partial class SliceBenchRunner
                    !header.Contains("Redo", StringComparison.OrdinalIgnoreCase) &&
                    !header.Contains("Compact", StringComparison.OrdinalIgnoreCase);
         });
-        bool fontLabelsDip = UiSettings.AllowedBaseFontSizes.All(size =>
+        bool fontLabelsPoints = UiSettings.AllowedBaseFontSizes.All(size =>
         {
             var item = FindMenuItemById(menu, $"MenuFont{size:0}");
             string header = item?.Header?.ToString() ?? "";
-            return header.Contains($"{size:0} DIP", StringComparison.Ordinal) &&
-                   !header.Contains("пт", StringComparison.OrdinalIgnoreCase);
+            return header == UiSettings.FontSizeLabel(size) &&
+                   header.StartsWith(UiSettings.FormatFontSize(size), StringComparison.Ordinal) &&
+                   header.IndexOf("пт", StringComparison.Ordinal) is >= 0 &&
+                   header.IndexOf("пт", StringComparison.Ordinal) < header.IndexOf("DIP", StringComparison.Ordinal);
         });
-        Check("Меню содержит 6 категорий, устойчивые идентификаторы, DIP-подписи шрифта и русскую терминологию",
-            categoriesOpen && fontLabelsDip && categories.Select(item => item.Header?.ToString()).SequenceEqual(expectedCategories) &&
+        Check("Меню содержит 6 категорий, устойчивые идентификаторы, подписи шрифта в пт с DIP в скобках и русскую терминологию",
+            categoriesOpen && fontLabelsPoints && categories.Select(item => item.Header?.ToString()).SequenceEqual(expectedCategories) &&
             FindMenuItemById(menu, "MenuFileChooseWorkspace") is not null &&
             FindMenuItemById(menu, "MenuFileBackupWorkspace")?.Header?.ToString()?.Contains("резервную копию", StringComparison.OrdinalIgnoreCase) == true &&
             FindMenuItemById(menu, "MenuEditUndo")?.Header?.ToString() == "Отменить" &&
@@ -342,7 +620,10 @@ internal sealed partial class SliceBenchRunner
             narrowMenuOk && window.IsCompactMenuMode && menu.Items.OfType<MenuItem>().Single().Items.Count == 6, "");
     }
 
-    private async Task<MenuItem> ExpandTopMenuPathAsync(Menu topMenu, params string[] pathIds)
+    private Task<MenuItem> ExpandTopMenuPathAsync(Menu topMenu, params string[] pathIds) =>
+        ExpandTopMenuPathAsync(topMenu, false, pathIds);
+
+    private async Task<MenuItem> ExpandTopMenuPathAsync(Menu topMenu, bool allowDisabled, params string[] pathIds)
     {
         window.UpdateLayout();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
@@ -369,7 +650,7 @@ internal sealed partial class SliceBenchRunner
         }
         var target = current.Items.OfType<MenuItem>()
             .Single(item => Equals(AutomationProperties.GetAutomationId(item), pathIds[^1]));
-        await UntilAsync(() => target.IsVisible && target.IsEnabled);
+        await UntilAsync(() => target.IsVisible && (allowDisabled || target.IsEnabled));
         return target;
     }
 
@@ -393,6 +674,43 @@ internal sealed partial class SliceBenchRunner
         var invoke = (IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)!;
         _ = window.Dispatcher.InvokeAsync(() => invoke.Invoke());
         return await WaitForDialogAsync(title);
+    }
+
+    private static bool VisibleButtonLabelsFit(DependencyObject root)
+    {
+        foreach (var button in ExcelGridController.FindVisualChildren<ButtonBase>(root)
+            .Where(button => (button is Button or ToggleButton) && button is not CheckBox &&
+                button.IsVisible && button.ActualWidth > 0 && button.ActualHeight > 0))
+        {
+            var buttonBounds = new Rect(button.RenderSize);
+            foreach (var text in ExcelGridController.FindVisualChildren<TextBlock>(button)
+                .Where(text => text.IsVisible && !string.IsNullOrWhiteSpace(text.Text)))
+            {
+                if (text.ActualWidth <= 0 || text.ActualHeight <= 0) return false;
+                var textBounds = text.TransformToAncestor(button).TransformBounds(new Rect(text.RenderSize));
+                if (textBounds.Left < -0.5 || textBounds.Top < -0.5 ||
+                    textBounds.Right > buttonBounds.Width + 0.5 || textBounds.Bottom > buttonBounds.Height + 0.5)
+                    return false;
+                if (text.TextTrimming == TextTrimming.None || text.TextWrapping == TextWrapping.Wrap)
+                {
+                    var probe = new TextBlock
+                    {
+                        Text = text.Text,
+                        FontFamily = text.FontFamily,
+                        FontSize = text.FontSize,
+                        FontWeight = text.FontWeight,
+                        FontStyle = text.FontStyle,
+                        TextWrapping = text.TextWrapping,
+                    };
+                    TextOptions.SetTextFormattingMode(probe, TextOptions.GetTextFormattingMode(text));
+                    probe.Measure(text.TextWrapping == TextWrapping.Wrap
+                        ? new Size(text.ActualWidth, double.PositiveInfinity)
+                        : new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    if (probe.DesiredSize.Height > text.ActualHeight + 0.75) return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static bool VisibleGridCellsFit(DataGrid grid)
@@ -1173,6 +1491,19 @@ internal sealed partial class SliceBenchRunner
         SaveWindowPng(Path.Combine(ScreensFolder, "74-appearance-dialog.png"), appearanceDialog);
         var radios = ExcelGridController.FindVisualChildren<RadioButton>(appearanceDialog)
             .ToDictionary(AutomationProperties.GetAutomationId);
+        bool fontRadiosPoints = UiSettings.AllowedBaseFontSizes.All(size =>
+            radios.TryGetValue($"AppearanceFont{size:0}", out var fontRadio) &&
+            Equals(fontRadio.Content, UiSettings.FontSizeLabel(size)) &&
+            (fontRadio.Content as string)?.StartsWith(UiSettings.FormatFontSize(size), StringComparison.Ordinal) == true);
+        string summary = shell.AppearanceSummary;
+        string expectedSummary = $"{UiSettings.DensityLabel(UiSettings.Current.TableRowHeight)} · " +
+            $"{UiSettings.Current.TableRowHeight:0} DIP · {UiSettings.FormatFontSize(UiSettings.Current.BaseFontSize)}";
+        Check("Диалог и сводка внешнего вида показывают размер шрифта в пт с DIP в скобках",
+            fontRadiosPoints &&
+            Equals(radios["AppearanceFont12"].Content, "9 пт (12 DIP) — компактный") &&
+            Equals(radios["AppearanceFont16"].Content, "12 пт (16 DIP) — максимальный") &&
+            summary == expectedSummary &&
+            summary.EndsWith(UiSettings.FormatFontSize(UiSettings.Current.BaseFontSize), StringComparison.Ordinal), summary);
         radios["AppearanceThemeLight"].IsChecked = true;
         radios["AppearanceDensity34"].IsChecked = true;
         radios["AppearanceFont13"].IsChecked = true;
@@ -1205,6 +1536,68 @@ internal sealed partial class SliceBenchRunner
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Check("Режим темы Windows и компактная плотность (25/12 DIP) сохраняются",
             ReviewSettings().Theme == UiTheme.System && grid.RowHeight == 25 && (double)app.FindResource("FontSizeBase") == 12, "");
+    }
+
+    private async Task ReviewFontScaleAsync()
+    {
+        App app = (App)System.Windows.Application.Current;
+        var settings = UiSettings.Current;
+        double originalFont = settings.BaseFontSize;
+        double originalRowHeight = settings.TableRowHeight;
+        var originalMode = settings.ToolbarLabelMode;
+        bool originalSidebar = shell.IsSidebarCollapsed;
+        window.Width = 1360;
+        window.Height = 850;
+        try
+        {
+            shell.IsSidebarCollapsed = false;
+            settings.TableRowHeight = UiSettings.DefaultTableRowHeight;
+            settings.ToolbarLabelMode = ToolbarLabelMode.IconAndLabel;
+            foreach (double fontSize in new[] { 16.0, 11.0 })
+            {
+                settings.BaseFontSize = fontSize;
+                app.ApplyAppearance();
+                shell.RefreshAppearanceSummary();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                bool buttonsFit = true;
+                bool gridsReadable = true;
+                int grids = 0;
+                foreach (var section in Enum.GetValues<ShellSection>())
+                {
+                    await NavigateUiAsync(section);
+                    window.UpdateLayout();
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    buttonsFit &= VisibleButtonLabelsFit(window);
+                    foreach (var grid in ExcelGridController.FindVisualChildren<DataGrid>(window).Where(g => g.IsVisible))
+                    {
+                        gridsReadable &= VisibleGridCellsFit(grid);
+                        grids++;
+                    }
+                }
+                var rail = (Border)window.FindName("NavigationRail");
+                var navLinks = ExcelGridController.FindVisualChildren<Button>(rail).Where(b => b.IsVisible).ToArray();
+                bool navFit = VisibleButtonLabelsFit(rail) &&
+                    navLinks.Length == Enum.GetValues<ShellSection>().Length &&
+                    navLinks.All(link => ExcelGridController.FindVisualChildren<TextBlock>(link)
+                        .Any(text => text.IsVisible && !string.IsNullOrWhiteSpace(text.Text) &&
+                            Math.Abs(text.FontSize - fontSize) < 0.1));
+                Check($"Шрифт {fontSize:0} DIP: подписи и кнопки не обрезаны",
+                    buttonsFit && navFit, $"таблиц: {grids}");
+                if (fontSize == 11.0)
+                    Check("На 11 DIP таблицы и навигация читаемы",
+                        grids > 0 && gridsReadable && navFit, "");
+            }
+        }
+        finally
+        {
+            settings.BaseFontSize = originalFont;
+            settings.TableRowHeight = originalRowHeight;
+            settings.ToolbarLabelMode = originalMode;
+            shell.IsSidebarCollapsed = originalSidebar;
+            app.ApplyAppearance();
+            shell.RefreshAppearanceSummary();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
     }
 
     private async Task ReviewActsWorkspaceH32Async()
@@ -1629,16 +2022,97 @@ internal sealed partial class SliceBenchRunner
             if (recWorkspace.IsVisible) recWorkspace.Close();
         }
 
-        // 4. Нижняя шторка фоновых задач показывает завершённый пакетный выпуск и позволяет очистить список
+        // 4. Нижняя панель фоновых задач: индикатор и подробный тултип без открытия, служебные метки в подсказке строки,
+        //    остановка из панели и строки, очистка завершённых.
+        var statusBar = (DocSet.Desktop.Controls.ShellStatusBar)window.FindName("StatusBar");
+        var tasksToggle = ExcelGridController.FindVisualChildren<ToggleButton>(statusBar)
+            .Single(b => AutomationProperties.GetAutomationId(b) == "BackgroundTasksToggle");
+        var tasksDrawer = ExcelGridController.FindVisualChildren<Border>(statusBar)
+            .Single(b => AutomationProperties.GetAutomationId(b) == "BackgroundTasksDrawer");
+
         shell.IsBackgroundTasksOpen = true;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         bool hasTrackedBatch = shell.BackgroundTasks.Any(t => t.Category == "Пакетный выпуск");
+        bool noEmptyHintInDrawer = !ExcelGridController.FindVisualChildren<TextBlock>(tasksDrawer)
+            .Any(t => t.IsVisible && t.Text.Contains("Нет активных фоновых задач", StringComparison.Ordinal));
         await Shot("100-h34-background-tasks-light.png");
         shell.ClearCompletedBackgroundTasksCommand.Execute(null);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        Check("Нижняя панель фоновых задач фиксирует выполненные операции и очищает завершённые",
-            hasTrackedBatch && !shell.HasBackgroundTaskItems, "");
+        Check("Нижняя панель фоновых задач фиксирует выполненные операции, очищает завершённые и не показывает пустую подсказку",
+            hasTrackedBatch && !shell.HasBackgroundTaskItems && noEmptyHintInDrawer, "");
         shell.IsBackgroundTasksOpen = false;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+        bool panelStopped = false;
+        bool secondStopped = false;
+        var panelTask = shell.StartBackgroundTask("Проверка", "Фоновая задача WS-E", "Подробность WS-E", () => panelStopped = true);
+        var modalTask = shell.StartBackgroundTask("Проверка", "Диалоговая задача WS-E", "Подробность диалога WS-E",
+            () => secondStopped = true, isModal: true);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        string activeTooltip = tasksToggle.ToolTip as string ?? "";
+        var activeTaskTexts = ExcelGridController.FindVisualChildren<TextBlock>(statusBar)
+            .Where(t => t.IsVisible)
+            .Select(t => t.Text)
+            .ToArray();
+        Check("Индикатор активных задач виден без открытия панели",
+            tasksToggle.IsVisible && !shell.IsBackgroundTasksOpen && tasksDrawer.Visibility != Visibility.Visible &&
+            shell.BackgroundTaskSummary.Length > 0 && activeTaskTexts.Contains(shell.BackgroundTaskSummary), "");
+        Check("Тултип индикатора содержит подробный список идущих задач (название и подробность)",
+            activeTooltip.Contains(panelTask.Title, StringComparison.Ordinal) &&
+            activeTooltip.Contains(panelTask.Detail, StringComparison.Ordinal) &&
+            activeTooltip.Contains(modalTask.Title, StringComparison.Ordinal) &&
+            activeTooltip.Contains(modalTask.Detail, StringComparison.Ordinal), activeTooltip);
+
+        Toggle(tasksToggle);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Клик по индикатору открывает панель фоновых задач",
+            shell.IsBackgroundTasksOpen && tasksDrawer.IsVisible, "");
+        var rowTooltips = ExcelGridController.FindVisualChildren<Border>(tasksDrawer)
+            .Select(b => b.ToolTip)
+            .OfType<string>()
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .ToArray();
+        var drawerTexts = ExcelGridController.FindVisualChildren<TextBlock>(tasksDrawer)
+            .Where(t => t.IsVisible)
+            .Select(t => t.Text)
+            .ToArray();
+        var rowCancelButtons = ExcelGridController.FindVisualChildren<Button>(tasksDrawer)
+            .Where(b => b.IsVisible && (ReferenceEquals(b.Command, panelTask.CancelCommand) ||
+                ReferenceEquals(b.Command, modalTask.CancelCommand)))
+            .ToArray();
+        Check("Строка задачи оставляет статус, название, подробность и «Остановить», а время и режим уносит в тултип",
+            drawerTexts.Contains(panelTask.StateLabel) && drawerTexts.Contains(modalTask.StateLabel) &&
+            drawerTexts.Contains(panelTask.Title) && drawerTexts.Contains(panelTask.Detail) &&
+            rowCancelButtons.Length == 2 && rowCancelButtons.All(b => Equals(b.Content, "Остановить")) &&
+            !drawerTexts.Contains(panelTask.TimeLabel) && !drawerTexts.Contains(panelTask.ExecutionLabel) &&
+            !drawerTexts.Contains(modalTask.ExecutionLabel) &&
+            rowTooltips.Any(t => t.Contains(panelTask.TimeLabel, StringComparison.Ordinal) &&
+                t.Contains(panelTask.ExecutionLabel, StringComparison.Ordinal)) &&
+            rowTooltips.Any(t => t.Contains(modalTask.TimeLabel, StringComparison.Ordinal) &&
+                t.Contains(modalTask.ExecutionLabel, StringComparison.Ordinal)), "");
+
+        Invoke(FindButton(statusBar, b => AutomationProperties.GetAutomationId(b) == "CancelBackgroundTasksButton"));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Остановка из панели фоновых задач отменяет идущие задачи", panelStopped && secondStopped, "");
+        shell.FinishBackgroundTask(panelTask, BackgroundTaskState.Cancelled, "Остановлено");
+        shell.FinishBackgroundTask(modalTask, BackgroundTaskState.Cancelled, "Остановлено");
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Invoke(FindButton(tasksDrawer, b => AutomationProperties.GetAutomationId(b) == "ClearCompletedBackgroundTasksButton"));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Завершённые фоновые задачи очищаются из панели", !shell.HasBackgroundTaskItems && !shell.HasCompletedBackgroundTasks, "");
+
+        bool rowStopped = false;
+        var rowTask = shell.StartBackgroundTask("Проверка", "Задача для строки WS-E", "Остановка из строки WS-E", () => rowStopped = true);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var rowStop = ExcelGridController.FindVisualChildren<Button>(tasksDrawer)
+            .Single(b => b.IsVisible && ReferenceEquals(b.Command, rowTask.CancelCommand));
+        Invoke(rowStop);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check("Остановка из строки фоновой задачи отменяет выбранную задачу", rowStopped, "");
+        shell.FinishBackgroundTask(rowTask, BackgroundTaskState.Cancelled, "Остановлено");
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        shell.IsBackgroundTasksOpen = false;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
 
         UiSettings.Current.Theme = UiTheme.System;
         app.ApplyAppearance();

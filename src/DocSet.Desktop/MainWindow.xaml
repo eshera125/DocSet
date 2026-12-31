@@ -31,6 +31,9 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsSidebarCompact, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Margin" Value="4,0" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource SidebarActiveBrush}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
@@ -112,7 +115,7 @@
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <DataTemplate x:Key="NavItem">
-            <Button Style="{StaticResource NavButton}" ToolTip="{Binding Title}" AutomationProperties.Name="{Binding Title}"
+            <Button Style="{StaticResource NavButton}" ToolTip="{Binding Title}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Title}"
                     AutomationProperties.AutomationId="{Binding Section}"
                     Command="{Binding DataContext.ShowSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                     CommandParameter="{Binding Section}">
@@ -124,7 +127,7 @@
                 </Button.Tag>
                 <DockPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding Glyph}" Style="{StaticResource IconText}" Width="17" TextAlignment="Center" />
-                    <TextBlock Text="{Binding Title}" Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <TextBlock Text="{Binding Title}" Margin="6,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Style.Triggers>
@@ -352,17 +355,17 @@
                                           AutomationProperties.AutomationId="MenuDensity34" Click="OnTableRowHeight" IsCheckable="True" />
                             </MenuItem>
                             <MenuItem x:Name="MenuViewFontSize" Header="Размер шрифта" AutomationProperties.AutomationId="MenuViewFontSize">
-                                <MenuItem x:Name="MenuFont11" Header="11 DIP (мелкий)" Tag="11"
+                                <MenuItem x:Name="MenuFont11" Tag="11"
                                           AutomationProperties.AutomationId="MenuFont11" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont12" Header="12 DIP (компактный)" Tag="12"
+                                <MenuItem x:Name="MenuFont12" Tag="12"
                                           AutomationProperties.AutomationId="MenuFont12" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont13" Header="13 DIP (стандартный)" Tag="13"
+                                <MenuItem x:Name="MenuFont13" Tag="13"
                                           AutomationProperties.AutomationId="MenuFont13" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont14" Header="14 DIP (крупный)" Tag="14"
+                                <MenuItem x:Name="MenuFont14" Tag="14"
                                           AutomationProperties.AutomationId="MenuFont14" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont15" Header="15 DIP (очень крупный)" Tag="15"
+                                <MenuItem x:Name="MenuFont15" Tag="15"
                                           AutomationProperties.AutomationId="MenuFont15" Click="OnBaseFontSize" IsCheckable="True" />
-                                <MenuItem x:Name="MenuFont16" Header="16 DIP (максимальный)" Tag="16"
+                                <MenuItem x:Name="MenuFont16" Tag="16"
                                           AutomationProperties.AutomationId="MenuFont16" Click="OnBaseFontSize" IsCheckable="True" />
                             </MenuItem>
                             <Separator />
@@ -371,7 +374,7 @@
                                       Click="OnToggleSidebarMenu" IsCheckable="True" IsEnabled="{Binding HasObject}" />
                             <MenuItem x:Name="MenuViewInspector" Header="Правый инспектор"
                                       AutomationProperties.AutomationId="MenuViewInspector"
-                                      Click="OnToggleInspectorMenu" IsCheckable="True" IsEnabled="{Binding HasObject}" />
+                                      Click="OnToggleInspectorMenu" IsCheckable="True" />
                             <MenuItem x:Name="MenuViewBackgroundTasks" Header="Панель фоновых задач"
                                       AutomationProperties.AutomationId="MenuViewBackgroundTasks"
                                       Click="OnToggleBackgroundTasksMenu" IsCheckable="True" />
@@ -472,6 +475,7 @@
                                  StartupInfo="{Binding Acts.StartupInfo}"
                                  ActiveTaskCount="{Binding ActiveBackgroundTaskCount}"
                                  ActiveTaskSummary="{Binding BackgroundTaskSummary}"
+                                 ActiveTaskDetails="{Binding ActiveTaskDetails}"
                                  IsTasksDrawerOpen="{Binding IsBackgroundTasksOpen, Mode=TwoWay}">
             <StackPanel>
                 <DockPanel LastChildFill="True" Margin="0,0,0,6">
@@ -495,7 +499,8 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <controls:StatusBadge Text="Выполняется" Tone="Info" Margin="0,0,8,0"
                                               Visibility="{Binding HasActiveBackgroundTasks, Converter={StaticResource BoolToVisibility}}" />
-                        <TextBlock Text="{Binding BackgroundTaskSummary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding BackgroundTaskSummary}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   Visibility="{Binding HasActiveBackgroundTasks, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding BackgroundTasks}" Margin="0,0,0,4"
@@ -505,17 +510,20 @@
                         <DataTemplate>
                             <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource SubtleLineBrush}"
                                     BorderThickness="1" CornerRadius="{StaticResource ControlRadius}" Padding="8,4" Margin="0,0,0,4">
+                                <Border.ToolTip>
+                                    <MultiBinding StringFormat="{}{0} · {1}">
+                                        <Binding Path="TimeLabel" />
+                                        <Binding Path="ExecutionLabel" />
+                                    </MultiBinding>
+                                </Border.ToolTip>
                                 <DockPanel LastChildFill="True">
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                                        <TextBlock Text="{Binding TimeLabel}" Style="{StaticResource MicroCaptionText}"
-                                                   VerticalAlignment="Center" Margin="0,0,6,0" />
                                         <Button Style="{StaticResource DangerButton}" Content="Остановить" Padding="6,1" MinHeight="20"
                                                 Command="{Binding CancelCommand}"
                                                 Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <controls:StatusBadge Text="{Binding StateLabel}" Tone="{Binding BadgeTone}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding ExecutionLabel}" Style="{StaticResource MicroCaptionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
                                         <TextBlock Text="{Binding Detail}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
@@ -534,8 +542,7 @@
         </controls:ShellStatusBar>
 
         <!-- ===== Сворачиваемая левая навигация ===== -->
-        <Border x:Name="NavigationRail" DockPanel.Dock="Left" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0"
-                Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
+        <Border x:Name="NavigationRail" DockPanel.Dock="Left" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" SizeChanged="OnNavigationRailSizeChanged">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Width" Value="{StaticResource SidebarExpandedWidth}" />
@@ -546,13 +553,23 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer">
+                        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSidebarCompact}" Value="True">
+                                <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
                 <StackPanel Margin="0,4">
                     <TextBlock Text="ОБЪЕКТ" Style="{StaticResource NavGroupLabel}" />
-                    <ItemsControl ItemsSource="{Binding ObjectNavigation}" ItemTemplate="{StaticResource NavItem}" />
+                    <ItemsControl ItemsSource="{Binding ObjectNavigation}" ItemTemplate="{StaticResource NavItem}" IsEnabled="{Binding HasObject}" />
                     <Border BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,0,0,1" Margin="10,6,10,2" />
                     <TextBlock Text="СПРАВОЧНИКИ" Style="{StaticResource NavGroupLabel}" />
-                    <ItemsControl ItemsSource="{Binding ReferenceNavigation}" ItemTemplate="{StaticResource NavItem}" />
+                    <ItemsControl ItemsSource="{Binding ReferenceNavigation}" ItemTemplate="{StaticResource NavItem}" IsEnabled="{Binding HasObject}" />
                 </StackPanel>
             </ScrollViewer>
         </Border>

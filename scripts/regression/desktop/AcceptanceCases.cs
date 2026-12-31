@@ -194,6 +194,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         Confirm(dialog);
         Find(main, "ObjectAddress");
         var location = _workspace.ListObjects().Single();
+        VerifyNarrowGrid(desktop);
         Address(main, location, "Synthetic address", paste: true);
         Invoke(main, "AddCustomer");
         dialog = Window(desktop.Process, "Новая организация");
@@ -207,6 +208,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         Value(dialog, "pos", "Engineer");
         Confirm(dialog);
         Save(main, location);
+        VerifyNarrowOrganizationFilter(desktop);
 
         Invoke(main, "Materials");
         ((TogglePattern)Find(main, "LibraryPanelToggle").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
@@ -264,6 +266,106 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             Hash(Path.Combine(location.Folder, document.FilePath)) == Hash(original), "The PDF bytes stored for the object differ.");
     }
 
+    private static void VerifyNarrowGrid((Process Process, AutomationElement Main) desktop)
+    {
+        var main = desktop.Main;
+        Invoke(main, "Schemes");
+        if (Locate(main, "InspectorCloseButton", enabled: true, pattern: InvokePattern.Pattern) is { } close)
+            Invoke(close);
+        var grid = Find(main, "SchemesGrid");
+        Keys(main, grid, Key.LeftCtrl, Key.Enter);
+        EditCell(main, grid, 0, 0, "Z synthetic");
+        EditCell(main, grid, 0, 2, "Narrow first");
+        Keys(main, grid, Key.LeftCtrl, Key.Enter);
+        EditCell(main, grid, 1, 0, "A synthetic");
+        EditCell(main, grid, 1, 2, "Narrow second");
+
+        var initialBounds = main.Current.BoundingRectangle;
+        var windowPattern = (WindowPattern)main.GetCurrentPattern(WindowPattern.Pattern);
+        var initialState = windowPattern.Current.WindowVisualState;
+        try
+        {
+            double scale = WindowDpiScale(main);
+            ResizeWindow(main, Math.Round(420 * scale), Math.Round(700 * scale));
+            grid = Find(main, "SchemesGrid");
+            SelectCell(main, grid, 0, 0);
+            var header = Find(grid, "Тип документа", byName: true, enabled: true, pattern: InvokePattern.Pattern);
+            Invoke(header);
+            Until("ascending sort at 420 DIP", () => Text(Cell(grid, 0, 0)).Contains("A synthetic"));
+            Invoke(header);
+            Until("descending sort at 420 DIP", () => Text(Cell(grid, 0, 0)).Contains("Z synthetic"));
+            Value(main, "SchemesSearch", "Narrow second");
+            Until("filtered grid at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 1);
+            EditCell(main, grid, 0, 2, "Narrow second edited");
+            Value(main, "SchemesSearch", "");
+            Until("filter cleared at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 2);
+            Until("edited scheme retained at 420 DIP", () => Text(Cell(grid, 1, 0)).Contains("A synthetic") &&
+                Text(Cell(grid, 1, 2)).Contains("Narrow second edited"));
+            SelectCell(main, grid, 1, 0);
+            ApplyColumnFilter(desktop.Process, grid, "Тип документа", "A synthetic");
+            Until("column filter at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 1 &&
+                Text(Cell(grid, 0, 0)).Contains("A synthetic"));
+            Invoke(InProcess(desktop.Process, "Сбросить", ControlType.Button));
+            Until("column filter cleared at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 2 &&
+                Text(Cell(grid, 1, 0)).Contains("A synthetic") && Text(Cell(grid, 1, 2)).Contains("Narrow second edited"));
+        }
+        finally
+        {
+            if (initialState == WindowVisualState.Maximized)
+                windowPattern.SetWindowVisualState(WindowVisualState.Maximized);
+            else if (!initialBounds.IsEmpty)
+                ResizeWindow(main, initialBounds.Width, initialBounds.Height);
+        }
+    }
+
+    private static void VerifyNarrowOrganizationFilter((Process Process, AutomationElement Main) desktop)
+    {
+        var main = desktop.Main;
+        var initialBounds = main.Current.BoundingRectangle;
+        var windowPattern = (WindowPattern)main.GetCurrentPattern(WindowPattern.Pattern);
+        var initialState = windowPattern.Current.WindowVisualState;
+        try
+        {
+            double scale = WindowDpiScale(main);
+            ResizeWindow(main, Math.Round(420 * scale), Math.Round(700 * scale));
+            Invoke(main, "Organizations");
+            var grid = Find(main, "Grid");
+            EditCell(main, grid, 0, 0, "Synthetic customer edited");
+            SelectCell(main, grid, 0, 0);
+            ApplyColumnFilter(desktop.Process, grid, "Наименование", "absent synthetic organization");
+            Until("organization column filter at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 0);
+            Invoke(InProcess(desktop.Process, "Сбросить", ControlType.Button));
+            Until("organization column filter cleared at 420 DIP", () =>
+                ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 1 &&
+                Text(Cell(grid, 0, 0)).Contains("Synthetic customer edited"));
+            EditCell(main, grid, 0, 0, "Synthetic customer");
+        }
+        finally
+        {
+            if (initialState == WindowVisualState.Maximized)
+                windowPattern.SetWindowVisualState(WindowVisualState.Maximized);
+            else if (!initialBounds.IsEmpty)
+                ResizeWindow(main, initialBounds.Width, initialBounds.Height);
+        }
+    }
+
+    private static void ApplyColumnFilter(Process process, AutomationElement grid, string column, string value)
+    {
+        var header = Find(grid, column, byName: true, enabled: true, pattern: InvokePattern.Pattern);
+        var toggle = Find(header, "Фильтр колонки", byName: true, enabled: true, pattern: TogglePattern.Pattern);
+        ((TogglePattern)toggle.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        var reset = InProcess(process, "Сбросить", ControlType.Button);
+        AutomationElement? scope = reset;
+        AutomationElement? edit = null;
+        while (scope != null && edit == null)
+        {
+            scope = TreeWalker.ControlViewWalker.GetParent(scope);
+            edit = scope?.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+        }
+        Require(edit != null, "Column filter text box was not found.");
+        ((ValuePattern)edit!.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
+    }
+
     private static void VerifyTopMenuAccessibilityInNarrowWindow((Process Process, AutomationElement Main) desktop)
     {
         var windowPattern = (WindowPattern)desktop.Main.GetCurrentPattern(WindowPattern.Pattern);
@@ -273,7 +375,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         bool failed = false;
         try
         {
-            foreach (var (widthDip, heightDip) in new[] { (680.0, 520.0), (460.0, 480.0), (420.0, 480.0) })
+            foreach (var (widthDip, heightDip) in new[] { (1360.0, 520.0), (680.0, 520.0), (460.0, 480.0), (420.0, 480.0) })
             {
                 double targetWidth = Math.Round(widthDip * scale);
                 double maxHeight = !initialBounds.IsEmpty && initialBounds.Height > 0
@@ -282,9 +384,13 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
                 double minHeight = Math.Round(360.0 * scale);
                 double targetHeight = Math.Max(minHeight, Math.Min(Math.Round(heightDip * scale), maxHeight));
                 ResizeWindow(desktop.Main, targetWidth, targetHeight);
+                Until($"window reaches {widthDip:0} DIP", () =>
+                    Math.Abs(desktop.Main.Current.BoundingRectangle.Width / scale - widthDip) < 2);
                 var compactMenu = InProcessById(desktop.Process, "CompactMenuButton", ControlType.MenuItem);
                 var menuBounds = compactMenu.Current.BoundingRectangle;
                 var winBounds = desktop.Main.Current.BoundingRectangle;
+                Require(Math.Abs(winBounds.Width / scale - widthDip) < 2,
+                    $"Window width is {winBounds.Width / scale:0.##} DIP instead of {widthDip:0} DIP.");
                 Require(!menuBounds.IsEmpty && menuBounds.Width > 0 && menuBounds.Height > 0 &&
                         menuBounds.Left >= winBounds.Left - 2 && menuBounds.Right <= winBounds.Right + 2,
                     $"CompactMenuButton is clipped or offscreen at {widthDip:0}x{heightDip:0} DIP ({targetWidth:0}x{targetHeight:0} px).");

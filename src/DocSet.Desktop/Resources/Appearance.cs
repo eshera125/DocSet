@@ -46,21 +46,29 @@ internal sealed class Appearance : IDisposable
                 _app.Resources.Remove(key);
         }
 
-        double fontSize = settings.BaseFontSize;
-        double rowHeight = EffectiveRowHeight(settings.TableRowHeight, fontSize);
-        _app.Resources["GridRowHeight"] = rowHeight;
-        _app.Resources["GridHeaderHeight"] = Math.Max(rowHeight + 3.0, fontSize + 14.0);
+        ApplyFontResources(_app.Resources, settings.BaseFontSize, settings.TableRowHeight);
+    }
 
-        _app.Resources["FontSizeBase"] = fontSize;
-        _app.Resources["FontSizeSmall"] = Math.Max(10.0, fontSize - 1.0);
-        _app.Resources["FontSizeXSmall"] = Math.Max(9.5, fontSize - 1.5);
-        _app.Resources["FontSizeSection"] = fontSize + 1.0;
-        _app.Resources["FontSizeTitle"] = fontSize + 4.0;
-        _app.Resources["FontSizeHeroTitle"] = fontSize + 9.0;
+    internal static void ApplyFontResources(ResourceDictionary resources, double fontSize, double tableRowHeight)
+    {
+        double rowHeight = EffectiveRowHeight(tableRowHeight, fontSize);
+        resources["GridRowHeight"] = rowHeight;
+        resources["GridHeaderHeight"] = Math.Max(rowHeight + 3.0, fontSize + 14.0);
+
+        resources["FontSizeBase"] = fontSize;
+        resources["FontSizeSmall"] = Math.Max(10.0, fontSize - 1.0);
+        resources["FontSizeXSmall"] = Math.Max(9.5, fontSize - 1.5);
+        resources["FontSizeSection"] = fontSize + 1.0;
+        resources["FontSizeTitle"] = fontSize + 4.0;
+        resources["FontSizeHeroTitle"] = fontSize + 9.0;
+        resources["CollapsibleSummaryMaxHeight"] = CollapsibleSummaryMaxHeight(fontSize);
     }
 
     internal static double EffectiveRowHeight(double requestedHeight, double fontSize) =>
         Math.Max(requestedHeight, fontSize + 8.0);
+
+    internal static double CollapsibleSummaryMaxHeight(double fontSize) =>
+        34.0 * fontSize / UiSettings.DefaultBaseFontSize;
 
     private static Brush ContrastBrush(string key) => key switch
     {

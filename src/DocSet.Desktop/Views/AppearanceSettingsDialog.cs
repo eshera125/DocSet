@@ -102,17 +102,17 @@ internal static class AppearanceSettingsDialog
 
         // 3. Размер шрифта
         var fontPanel = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-        foreach (var (value, label, id) in new[]
+        foreach (var (value, id) in new[]
         {
-            (11.0, "11 DIP (мелкий)", "AppearanceFont11"),
-            (12.0, "12 DIP (компактный)", "AppearanceFont12"),
-            (13.0, "13 DIP (стандартный)", "AppearanceFont13"),
-            (14.0, "14 DIP (крупный)", "AppearanceFont14"),
-            (15.0, "15 DIP (очень крупный)", "AppearanceFont15"),
-            (16.0, "16 DIP (максимальный)", "AppearanceFont16"),
+            (11.0, "AppearanceFont11"),
+            (12.0, "AppearanceFont12"),
+            (13.0, "AppearanceFont13"),
+            (14.0, "AppearanceFont14"),
+            (15.0, "AppearanceFont15"),
+            (16.0, "AppearanceFont16"),
         })
         {
-            var radio = new RadioButton { GroupName = "AppearanceFont", Content = label, Margin = new Thickness(0, 2, 14, 2) };
+            var radio = new RadioButton { GroupName = "AppearanceFont", Content = UiSettings.FontSizeLabel(value), Margin = new Thickness(0, 2, 14, 2) };
             AutomationProperties.SetAutomationId(radio, id);
             radio.Checked += (_, _) =>
             {
@@ -123,7 +123,7 @@ internal static class AppearanceSettingsDialog
             fontButtons.Add((value, radio));
             fontPanel.Children.Add(radio);
         }
-        content.Children.Add(Card("3. Размер шрифта (DIP; 12 DIP = 9 пт, 16 DIP = 12 пт)", fontPanel));
+        content.Children.Add(Card("3. Размер шрифта (пт, в скобках DIP; 12 DIP = 9 пт, 16 DIP = 12 пт)", fontPanel));
 
         // 4. Кнопки на панелях действий
         var toolbarModePanel = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };

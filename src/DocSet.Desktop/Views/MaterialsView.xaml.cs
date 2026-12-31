@@ -100,7 +100,11 @@ public partial class MaterialsView : UserControl
         }
     }
 
-    private void OnInspectorSwitch(object sender, RoutedEventArgs e)
+    internal bool IsInspectorVisible => MaterialInspectorPane.IsVisible;
+
+    private void OnInspectorSwitch(object sender, RoutedEventArgs e) => ToggleInspector();
+
+    internal void ToggleInspector()
     {
         CommitFocusedInput();
         if (_inspectorFullscreen)

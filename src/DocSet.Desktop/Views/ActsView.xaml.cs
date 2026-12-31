@@ -69,6 +69,8 @@ public partial class ActsView : UserControl
 
     private const double SplitBreakpoint = 860;
 
+    internal bool IsInspectorVisible => DetailsPanel.IsVisible;
+
     /// <summary>Открыт ли правый инспектор акта (для синхронизации с меню «Вид → Правый инспектор»).</summary>
     public bool IsInspectorOpen
     {
@@ -80,7 +82,11 @@ public partial class ActsView : UserControl
             if (ActualWidth >= SplitBreakpoint)
             {
                 _showDetails = value;
-                if (!value) _inspectorFullscreen = false;
+                if (!value)
+                {
+                    _inspectorFullscreen = false;
+                    _narrowDetails = false;
+                }
                 UiSettings.Current.InspectorCollapsed = !value;
             }
             else
@@ -99,7 +105,10 @@ public partial class ActsView : UserControl
     {
         _showDetails = !UiSettings.Current.InspectorCollapsed;
         if (!_showDetails && ActualWidth >= SplitBreakpoint)
+        {
             _inspectorFullscreen = false;
+            _narrowDetails = false;
+        }
         _appliedInspectorWidth = 0;
         UpdateLayoutMode();
     }
@@ -127,14 +136,11 @@ public partial class ActsView : UserControl
         Table.CommitEdit();
         ActDetails.CommitFocusedInput();
         _inspectorFullscreen = false;
+        _narrowDetails = false;
         if (ActualWidth >= SplitBreakpoint)
         {
             _showDetails = false;
             UiSettings.Current.InspectorCollapsed = true;
-        }
-        else
-        {
-            _narrowDetails = false;
         }
         UpdateLayoutMode();
         ActsGrid.Focus();
@@ -199,6 +205,7 @@ public partial class ActsView : UserControl
         else if (ActualWidth >= SplitBreakpoint)
         {
             _showDetails = !_showDetails;
+            if (!_showDetails) _narrowDetails = false;
             UiSettings.Current.InspectorCollapsed = !_showDetails;
         }
         else

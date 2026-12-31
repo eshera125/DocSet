@@ -309,30 +309,30 @@ internal static class SettingsCenterWindow
                 densityPanel, "плотность таблиц высота строк компактный сверхплотный комфортный увеличенный", "SettingsAppearanceDensityCard");
 
             var fontPanel = new WrapPanel();
-            foreach (var (value, label, id) in new[]
+            foreach (var (value, id) in new[]
             {
-                (11.0, "11 DIP (мелкий)", "AppearanceFont11"),
-                (12.0, "12 DIP (компактный)", "AppearanceFont12"),
-                (13.0, "13 DIP (стандартный)", "AppearanceFont13"),
-                (14.0, "14 DIP (крупный)", "AppearanceFont14"),
-                (15.0, "15 DIP (очень крупный)", "AppearanceFont15"),
-                (16.0, "16 DIP (максимальный)", "AppearanceFont16"),
+                (11.0, "AppearanceFont11"),
+                (12.0, "AppearanceFont12"),
+                (13.0, "AppearanceFont13"),
+                (14.0, "AppearanceFont14"),
+                (15.0, "AppearanceFont15"),
+                (16.0, "AppearanceFont16"),
             })
             {
-                var radio = new RadioButton { GroupName = "AppearanceFont", Content = label, Margin = new Thickness(0, 2, 14, 2) };
+                var radio = new RadioButton { GroupName = "AppearanceFont", Content = UiSettings.FontSizeLabel(value), Margin = new Thickness(0, 2, 14, 2) };
                 AutomationProperties.SetAutomationId(radio, id);
                 radio.Checked += (_, _) =>
                 {
                     if (syncing) return;
                     settings.BaseFontSize = value;
                     actions.ApplyAppearance();
-                    footerStatus.Text = $"Размер шрифта: {value:0} DIP.";
+                    footerStatus.Text = $"Размер шрифта: {UiSettings.FormatFontSize(value)}.";
                 };
                 fontButtons.Add((value, radio));
                 fontPanel.Children.Add(radio);
             }
             AddCard(appearance, "3. Размер шрифта",
-                "Размер шрифта в DIP (12 DIP = 9 пт, 16 DIP = 12 пт). Применяется к таблицам, формам и диалогам независимо от высоты строк.",
+                "Размер шрифта: первым указан кегль в пт, в скобках — DIP (12 DIP = 9 пт, 16 DIP = 12 пт). Применяется к таблицам, формам и диалогам независимо от высоты строк.",
                 fontPanel, "шрифт кегль пт размер текста типографика dip", "SettingsAppearanceFontCard");
 
             var toolbarModePanel = new WrapPanel();
