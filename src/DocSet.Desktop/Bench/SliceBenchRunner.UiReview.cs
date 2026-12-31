@@ -64,6 +64,7 @@ internal sealed partial class SliceBenchRunner
             if (section == ShellSection.Acts)
                 Select(Acts.Editor.Rows[0]);
             await Shot($"10-{section}.png");
+            await ReviewActionsAsync(section);
         }
 
         await NavigateUiAsync(ShellSection.Schemes);
@@ -127,6 +128,48 @@ internal sealed partial class SliceBenchRunner
         await ReviewFeedbackConsentAsync();
         Check("Выбранный раздел сохраняется в профиле", ReviewSettings().LastSection == shell.Section, "");
         Check("Сохранённый объект без незафиксированных правок", !Acts.HasUnsavedChanges, "");
+    }
+
+    private async Task ReviewActionsAsync(ShellSection section)
+    {
+        var settings = UiSettings.Current;
+        var original = (window.Width, settings.ToolbarLabelMode);
+        var folders = ExcelGridController.FindVisualChildren<Expander>(window)
+            .FirstOrDefault(e => e.IsVisible && Equals(e.Header, "Папки и шаблоны объекта"));
+        bool expanded = folders?.IsExpanded == true;
+        if (folders != null) folders.IsExpanded = true;
+        try
+        {
+            foreach (int width in new[] { 1360, 680, 460 })
+            foreach (var mode in Enum.GetValues<ToolbarLabelMode>())
+            {
+                window.Width = width;
+                settings.ToolbarLabelMode = mode;
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var actions = ExcelGridController.FindVisualChildren<ButtonBase>(window)
+                    .Where(b => b.IsVisible && (ActionLabels.GetGlyph(b) != null ||
+                        b.Content is StackPanel stack && stack.Children.OfType<TextBlock>().Any(t => t.Name.EndsWith("ButtonLabel")))).ToArray();
+                Check($"Команды {section} {width} {mode}", actions.Length > 0 && actions.All(button =>
+                {
+                    var texts = ExcelGridController.FindVisualChildren<TextBlock>(button).ToArray();
+                    DependencyObject? scope = button;
+                    while (scope != null && scope.ReadLocalValue(ActionLabels.LabelsProperty) == DependencyProperty.UnsetValue)
+                        scope = VisualTreeHelper.GetParent(scope);
+                    if (scope is not FrameworkElement container) return false;
+                    bool show = ActionLabels.Show(mode, container.ActualWidth, settings.BaseFontSize);
+                    return button.ToolTip != null && !string.IsNullOrWhiteSpace(AutomationProperties.GetName(button)) &&
+                        texts.Any(t => t.IsVisible && t.Text is [>= '\uE000' and <= '\uF8FF']) &&
+                        texts.Any(t => (t.Name.EndsWith("ButtonLabel") || t.Text == button.Content?.ToString()) &&
+                            t.Visibility == (show ? Visibility.Visible : Visibility.Collapsed));
+                }), $"Кнопок с шаблоном: {actions.Length}");
+            }
+        }
+        finally
+        {
+            (window.Width, settings.ToolbarLabelMode) = original;
+            if (folders != null) folders.IsExpanded = expanded;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
     }
 
     private async Task ReviewFeedbackConsentAsync()

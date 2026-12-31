@@ -39,14 +39,8 @@ public partial class RecordGridView : UserControl
     public RecordGridView()
     {
         InitializeComponent();
+        DocSet.Desktop.Views.ActionLabels.Track(this);
         Table = new ExcelGridController(Grid);
-        Loaded += (_, _) =>
-        {
-            UiSettings.Current.AppearanceChanged += OnAppearanceChangedForToolbar;
-            UpdateToolbarLabels();
-        };
-        Unloaded += (_, _) => UiSettings.Current.AppearanceChanged -= OnAppearanceChangedForToolbar;
-        SizeChanged += (_, _) => UpdateToolbarLabels();
         PreviewKeyDown += (_, e) =>
         {
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F && Search.IsKeyboardFocusWithin)
@@ -265,17 +259,5 @@ public partial class RecordGridView : UserControl
             int insertIndex = Math.Clamp(BatchMarkColumnIndex, 0, Grid.Columns.Count);
             Grid.Columns.Insert(insertIndex, CreateBatchMarkColumn());
         }
-    }
-
-    private void OnAppearanceChangedForToolbar(object? sender, EventArgs e) => Dispatcher.InvokeAsync(UpdateToolbarLabels);
-
-    private void UpdateToolbarLabels()
-    {
-        bool showLabels = UiSettings.Current.ToolbarLabelMode == ToolbarLabelMode.IconAndLabel &&
-            (ActualWidth <= 0 || ActualWidth >= 680);
-        var visibility = showLabels ? Visibility.Visible : Visibility.Collapsed;
-        if (AddButtonLabel is not null) AddButtonLabel.Visibility = visibility;
-        if (FindButtonLabel is not null) FindButtonLabel.Visibility = visibility;
-        if (ColumnsButtonLabel is not null) ColumnsButtonLabel.Visibility = visibility;
     }
 }

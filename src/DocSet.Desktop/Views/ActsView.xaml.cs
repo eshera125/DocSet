@@ -25,6 +25,7 @@ public partial class ActsView : UserControl
     public ActsView()
     {
         InitializeComponent();
+        DocSet.Desktop.Views.ActionLabels.Track(this);
         Table = new ExcelGridController(ActsGrid);
         DetailsPanel.ToggleFullscreenCommand = new RelayCommand(ToggleInspectorFullscreen);
         DetailsPanel.CloseCommand = new RelayCommand(CloseInspector);

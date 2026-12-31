@@ -8,6 +8,7 @@ public partial class PeopleView : UserControl
     public PeopleView()
     {
         InitializeComponent();
+        DocSet.Desktop.Views.ActionLabels.Track(this);
         SizeChanged += (_, _) => UpdateMode();
     }
 

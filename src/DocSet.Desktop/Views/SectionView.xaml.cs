@@ -10,6 +10,7 @@ public partial class SectionView : UserControl
     public SectionView()
     {
         InitializeComponent();
+        DocSet.Desktop.Views.ActionLabels.Track(this);
         DataContextChanged += (_, e) =>
         {
             if (e.NewValue is SectionViewModel vm)

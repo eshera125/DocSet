@@ -32,6 +32,7 @@ public partial class MaterialsView : UserControl
     public MaterialsView()
     {
         InitializeComponent();
+        DocSet.Desktop.Views.ActionLabels.Track(this);
         _showInspector = !UiSettings.Current.InspectorCollapsed;
         MaterialInspectorPane.CloseCommand = new RelayCommand(() => OnInspectorClose(this, EventArgs.Empty));
         MaterialInspectorPane.ToggleFullscreenCommand = new RelayCommand(() => OnInspectorFullscreenToggle(this, EventArgs.Empty));

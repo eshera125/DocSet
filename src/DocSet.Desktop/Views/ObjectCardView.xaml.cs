@@ -11,6 +11,7 @@ public partial class ObjectCardView : UserControl
     public ObjectCardView()
     {
         InitializeComponent();
+        DocSet.Desktop.Views.ActionLabels.Track(this);
         DataContextChanged += (_, e) =>
         {
             if (e.NewValue is not ObjectCardViewModel vm)

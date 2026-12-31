@@ -62,10 +62,10 @@
                         <TextBlock Text="&#xE7A6;" Style="{StaticResource IconText}" />
                     </Button>
                     <Rectangle Style="{StaticResource ToolbarSeparator}" />
-                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding AddRowCommand}" ToolTip="Добавить схему после текущей (Ctrl+Enter); id — следующий свободный">
+                    <Button AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Command="{Binding AddRowCommand}" ToolTip="Добавить схему после текущей (Ctrl+Enter); id — следующий свободный">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE710;" Style="{StaticResource IconText}" Margin="0,0,6,0" />
-                            <TextBlock Text="Схема" />
+                            <TextBlock Visibility="{Binding (views:ActionLabels.Labels), RelativeSource={RelativeSource Self}}" Text="Схема" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource ToolbarButton}" AutomationProperties.Name="Дублировать схемы" Command="{Binding DuplicateRowsCommand}" ToolTip="Дублировать выделенные схемы (связи с актами не копируются)">
@@ -74,24 +74,24 @@
 
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding DeleteRowsCommand}" ToolTip="Удалить выделенные схемы из библиотеки (связи с актами снимаются; Ctrl+Z — вернуть схему и связи)">
+                    <Button AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Command="{Binding DeleteRowsCommand}" ToolTip="Удалить выделенные схемы из библиотеки (связи с актами снимаются; Ctrl+Z — вернуть схему и связи)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE74D;" Style="{StaticResource IconText}" Margin="0,0,6,0" />
 
                         </StackPanel>
                     </Button>
                     <views:FileActionsButton ContextMenu="{StaticResource DocumentFileMenu}" />
-                    <Button Style="{StaticResource ToolbarButton}" Click="OnAddProtocol" Content="Протокол" AutomationProperties.AutomationId="AddProtocol" />
-                    <Button Style="{StaticResource ToolbarButton}" Click="OnAddOther" Content="Приложение" AutomationProperties.AutomationId="AddSchemeAttachment" />
-                    <Button Style="{StaticResource SegmentButton}" Click="OnLinkActs" Content="Связать с актами…" AutomationProperties.AutomationId="LinkSchemesToActs" />
+                    <Button views:ActionLabels.Glyph="&#xE8A5;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Click="OnAddProtocol" Content="Протокол" AutomationProperties.AutomationId="AddProtocol" />
+                    <Button views:ActionLabels.Glyph="&#xE723;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Click="OnAddOther" Content="Приложение" AutomationProperties.AutomationId="AddSchemeAttachment" />
+                    <Button views:ActionLabels.Glyph="&#xE71B;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Click="OnLinkActs" Content="Связать с актами…" AutomationProperties.AutomationId="LinkSchemesToActs" />
                     <Rectangle Style="{StaticResource ToolbarSeparator}" />
                     <Grid VerticalAlignment="Center">
-                        <ToggleButton x:Name="ColumnsToggle" Style="{StaticResource CompactToggleButton}" Padding="7,3"
+                        <ToggleButton AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" x:Name="ColumnsToggle" Style="{StaticResource CompactToggleButton}" Padding="7,3"
                                       Background="Transparent" BorderThickness="0" ToolTip="Показать или скрыть колонки"
                                       IsHitTestVisible="{Binding IsOpen, ElementName=ColumnsPopup, Converter={StaticResource Inverse}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE8A9;" Style="{StaticResource IconText}" Margin="0,0,6,0" />
-                                <TextBlock Text="Колонки" />
+                                <TextBlock Visibility="{Binding (views:ActionLabels.Labels), RelativeSource={RelativeSource Self}}" Text="Колонки" />
                             </StackPanel>
                         </ToggleButton>
                         <Popup x:Name="ColumnsPopup" PlacementTarget="{Binding ElementName=ColumnsToggle}" Placement="Bottom"
@@ -117,7 +117,7 @@
                     </Grid>
                     <TextBox Style="{StaticResource SearchBox}" Width="168" Tag="Поиск по схемам" AutomationProperties.AutomationId="SchemesSearch"
                              Text="{Binding QuickSearch, UpdateSourceTrigger=PropertyChanged}" />
-                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding OpenFindCommand}" Content="Найти"
+                    <Button views:ActionLabels.Glyph="&#xE721;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Command="{Binding OpenFindCommand}" Content="Найти"
                             AutomationProperties.AutomationId="FindInSchemes" ToolTip="Найти (Ctrl+F) или заменить (Ctrl+H)" />
             </WrapPanel>
             </controls:CompactToolbar.PrimaryContent>

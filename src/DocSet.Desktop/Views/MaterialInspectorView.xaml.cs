@@ -14,6 +14,7 @@ public partial class MaterialInspectorView : UserControl
     public MaterialInspectorView()
     {
         InitializeComponent();
+        DocSet.Desktop.Views.ActionLabels.Track(this);
     }
 
     public event EventHandler? AddDocumentRequested;

@@ -32,6 +32,13 @@
     </Style>
 
     <!-- ===== Кнопки ===== -->
+    <DataTemplate x:Key="ActionContent">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource IconText}" Text="{Binding (views:ActionLabels.Glyph), RelativeSource={RelativeSource AncestorType=ButtonBase}}" />
+            <TextBlock Text="{Binding}" Margin="5,0,0,0" Visibility="{Binding (views:ActionLabels.Labels), RelativeSource={RelativeSource Self}}" />
+        </StackPanel>
+    </DataTemplate>
+
     <Style x:Key="ToolbarButton" TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeBase}" />
@@ -281,6 +288,9 @@
 
     <Style TargetType="views:FileActionsButton" BasedOn="{StaticResource SegmentButton}">
         <Setter Property="Content" Value="Файл ▾" />
+        <Setter Property="views:ActionLabels.Glyph" Value="&#xE8A5;" />
+        <Setter Property="ContentTemplate" Value="{StaticResource ActionContent}" />
+        <Setter Property="ToolTip" Value="Действия с файлом выбранной записи" />
         <Setter Property="AutomationProperties.Name" Value="Действия с файлом выбранной записи" />
     </Style>
 

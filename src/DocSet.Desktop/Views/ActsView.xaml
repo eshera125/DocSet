@@ -124,9 +124,9 @@
                 </StackPanel>
             </StackPanel>
             <WrapPanel x:Name="HeadingActions" Grid.Column="1" VerticalAlignment="Center">
-                <Button x:Name="BatchButton" Style="{StaticResource PrimaryButton}" Content="Пакетный выпуск…"
+                <Button views:ActionLabels.Glyph="&#xE74E;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" x:Name="BatchButton" Style="{StaticResource PrimaryButton}" Content="Пакетный выпуск…"
                         AutomationProperties.AutomationId="OpenBatchRelease" Click="OnBatchRelease" Margin="0,1,6,1" />
-                <Button x:Name="DetailsSwitch" Style="{StaticResource SegmentButton}" Content="Карточка акта" Margin="0,1"
+                <Button views:ActionLabels.Glyph="&#xE8A1;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" x:Name="DetailsSwitch" Style="{StaticResource SegmentButton}" Content="Карточка акта" Margin="0,1"
                         ToolTip="Показать или скрыть инспектор акта (Alt+Enter)" Click="OnDetailsSwitch" />
             </WrapPanel>
         </Grid>
@@ -136,7 +136,7 @@
                                  OverflowToolTip="Дополнительные действия с таблицей актов">
             <controls:CompactToolbar.PrimaryContent>
                 <WrapPanel VerticalAlignment="Center">
-                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding AddRowCommand}" Content="+ Акт"
+                    <Button views:ActionLabels.Glyph="&#xE710;" ContentTemplate="{StaticResource ActionContent}" Style="{StaticResource ToolbarButton}" Command="{Binding AddRowCommand}" Content="+ Акт"
                             FontWeight="SemiBold"
                             ToolTip="Добавить акт (Ctrl+Enter)" AutomationProperties.Name="Добавить акт" />
                     <Button Style="{StaticResource ToolbarButton}" Command="{Binding UndoCommand}" ToolTip="{Binding UndoToolTip}" AutomationProperties.Name="Отменить">
@@ -155,22 +155,22 @@
                               Style="{StaticResource CompactComboBox}" MinWidth="98"
                               VerticalAlignment="Center" Margin="2,1" ToolTip="Фильтр по статусу"
                               AutomationProperties.AutomationId="StatusFilterBox" AutomationProperties.Name="Фильтр по статусу" />
-                    <Button x:Name="OpenFindBarButton" Style="{StaticResource ToolbarButton}" Command="{Binding OpenFindCommand}"
+                    <Button AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" x:Name="OpenFindBarButton" Style="{StaticResource ToolbarButton}" Command="{Binding OpenFindCommand}"
                             AutomationProperties.AutomationId="OpenFindBarButton"
                             ToolTip="Найти в таблице (Ctrl+F) / Заменить (Ctrl+H)" Margin="2,1">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="11" Margin="0,0,4,0" />
-                            <TextBlock Text="Найти" />
+                            <TextBlock Visibility="{Binding (views:ActionLabels.Labels), RelativeSource={RelativeSource Self}}" Text="Найти" />
                         </StackPanel>
                     </Button>
                     <Grid VerticalAlignment="Center" Margin="2,1">
-                        <ToggleButton x:Name="ColumnsToggle" Style="{StaticResource CompactToggleButton}"
+                        <ToggleButton AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" x:Name="ColumnsToggle" Style="{StaticResource CompactToggleButton}"
                                       Background="Transparent" BorderThickness="0" Padding="7,3"
                                       ToolTip="Показать или скрыть колонки и закрепление"
                                       IsHitTestVisible="{Binding IsOpen, ElementName=ColumnsPopup, Converter={StaticResource Inverse}}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="&#xE8A9;" Style="{StaticResource IconText}" Margin="0,0,5,0" />
-                                <TextBlock Text="Колонки" />
+                                <TextBlock Visibility="{Binding (views:ActionLabels.Labels), RelativeSource={RelativeSource Self}}" Text="Колонки" />
                             </StackPanel>
                         </ToggleButton>
                         <Popup x:Name="ColumnsPopup" PlacementTarget="{Binding ElementName=ColumnsToggle}" Placement="Bottom"
@@ -233,17 +233,17 @@
                                      ClearSelectionCommand="{Binding ClearMarkedCommand}"
                                      ClearSelectionText="Снять отметки">
                 <WrapPanel VerticalAlignment="Center">
-                    <Button Style="{StaticResource PrimaryButton}" Content="Пакетный выпуск отмеченных…"
+                    <Button views:ActionLabels.Glyph="&#xE74E;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource PrimaryButton}" Content="Пакетный выпуск отмеченных…"
                             Click="OnBatchReleaseMarked" Margin="0,1,4,1"
                             AutomationProperties.AutomationId="BatchReleaseMarkedButton" />
-                    <Button Style="{StaticResource SegmentButton}" Content="Копировать отмеченные…"
+                    <Button views:ActionLabels.Glyph="&#xE8C8;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Content="Копировать отмеченные…"
                             Command="{Binding DuplicateMarkedCommand}" Margin="0,1,4,1" />
-                    <Button Style="{StaticResource SegmentButton}" Content="Параметры отмеченных…"
+                    <Button views:ActionLabels.Glyph="&#xE713;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Content="Параметры отмеченных…"
                             Click="OnBatchParametersMarked" Margin="0,1,6,1" />
                     <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding MassStatus}"
                               Style="{StaticResource CompactComboBox}" MinWidth="94" Margin="0,1,4,1"
                               AutomationProperties.Name="Назначить статус отмеченным" />
-                    <Button Style="{StaticResource SegmentButton}" Content="Применить статус"
+                    <Button views:ActionLabels.Glyph="&#xE73E;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Content="Применить статус"
                             Command="{Binding ApplyMarkedStatusCommand}" Margin="0,1,0,1"
                             AutomationProperties.AutomationId="ApplyMarkedStatusButton" />
                 </WrapPanel>
@@ -479,26 +479,26 @@
                                ToolTip="{Binding ActEditor.RegistryWarning}" Margin="0,0,0,4"
                                Visibility="{Binding ActEditor.RegistryWarning, Converter={StaticResource NotNull}, ConverterParameter=Visibility}" />
                     <WrapPanel>
-                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding GenerateCommand}" Content="Окончательный выпуск"
+                        <Button views:ActionLabels.Glyph="&#xE74E;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource PrimaryButton}" Command="{Binding GenerateCommand}" Content="Окончательный выпуск"
                                 AutomationProperties.AutomationId="ReleaseFinalButton" Margin="0,1,4,1"
                                 ToolTip="Окончательный выпуск комплекта акта с проверкой готовности (F9). Изменения сначала сохраняются" />
-                        <Button Style="{StaticResource SegmentButton}" Command="{Binding GenerateDraftCommand}" Content="Черновик DOCX"
+                        <Button views:ActionLabels.Glyph="&#xE8A5;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Command="{Binding GenerateDraftCommand}" Content="Черновик DOCX"
                                 AutomationProperties.AutomationId="GenerateDraftButton" Margin="0,1,4,1"
                                 ToolTip="Сформировать черновой документ из текущего рабочего состояния без официального выпуска" />
-                        <Button Style="{StaticResource ToolbarButton}" Command="{Binding OpenGeneratedCommand}" Content="Открыть DOCX" Margin="0,1,4,1" />
+                        <Button views:ActionLabels.Glyph="&#xE8A5;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Command="{Binding OpenGeneratedCommand}" Content="Открыть DOCX" Margin="0,1,4,1" />
                     </WrapPanel>
                     <DockPanel Margin="0,3,0,0" LastChildFill="True">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="JumpNextMissingButton" Style="{StaticResource SegmentButton}"
-                                    Content="{Binding ActEditor.MissingButtonText}"
+                                    views:ActionLabels.Glyph="&#xE7BA;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding ActEditor.MissingButtonText}" Content="{Binding ActEditor.MissingButtonText}"
                                     Visibility="{Binding ActEditor.HasMissingFields, Converter={StaticResource BoolToVisibility}}"
                                     Click="OnJumpNextMissing" Margin="0,0,4,0"
                                     AutomationProperties.AutomationId="JumpNextMissingButton"
                                     ToolTip="Перейти к следующему незаполненному или проблемному пункту АОСР" />
-                            <Button x:Name="ExpandAllSectionsButton" Style="{StaticResource ToolbarButton}" Content="Раскрыть все"
+                            <Button views:ActionLabels.Glyph="&#xE70D;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" x:Name="ExpandAllSectionsButton" Style="{StaticResource ToolbarButton}" Content="Раскрыть все"
                                     Click="OnExpandAllSections" Padding="6,2" MinHeight="22"
                                     AutomationProperties.AutomationId="ExpandAllSectionsButton" />
-                            <Button x:Name="CollapseAllSectionsButton" Style="{StaticResource ToolbarButton}" Content="Свернуть все"
+                            <Button views:ActionLabels.Glyph="&#xE70E;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" x:Name="CollapseAllSectionsButton" Style="{StaticResource ToolbarButton}" Content="Свернуть все"
                                     Click="OnCollapseAllSections" Padding="6,2" MinHeight="22"
                                     AutomationProperties.AutomationId="CollapseAllSectionsButton" />
                         </StackPanel>

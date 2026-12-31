@@ -12,6 +12,15 @@ namespace DocSet.Desktop.Tests;
 
 public sealed class UiFoundationH31Tests
 {
+    [Theory]
+    [InlineData(ToolbarLabelMode.IconOnly, 1360, 12, false)]
+    [InlineData(ToolbarLabelMode.IconAndLabel, 680, 12, true)]
+    [InlineData(ToolbarLabelMode.IconAndLabel, 679, 12, false)]
+    [InlineData(ToolbarLabelMode.IconAndLabel, 680, 16, false)]
+    [InlineData(ToolbarLabelMode.IconAndLabel, 640, 11, true)]
+    public void Toolbar_labels_follow_panel_width_and_font(ToolbarLabelMode mode, double width, double font, bool expected) =>
+        Assert.Equal(expected, ActionLabels.Show(mode, width, font));
+
     [Fact]
     public void UiSettings_defaults_to_Compact_and_persists_all_independent_appearance_settings()
     {

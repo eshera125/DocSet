@@ -17,7 +17,7 @@
         </Grid.RowDefinitions>
         <WrapPanel Margin="0,0,0,6">
             <TextBlock Style="{StaticResource TitleText}" Text="Люди и подписанты" Margin="0,0,10,0" />
-            <ToggleButton x:Name="ShowAssignments" Content="Назначения" Visibility="Collapsed" Style="{StaticResource CompactToggleButton}"
+            <ToggleButton views:ActionLabels.Glyph="&#xE716;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" x:Name="ShowAssignments" Content="Назначения" Visibility="Collapsed" Style="{StaticResource CompactToggleButton}"
                           AutomationProperties.AutomationId="TogglePeopleAssignments"
                           Checked="OnLayoutChanged" Unchecked="OnLayoutChanged" />
         </WrapPanel>
