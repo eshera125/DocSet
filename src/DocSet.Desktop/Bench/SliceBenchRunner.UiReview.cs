@@ -150,18 +150,25 @@ internal sealed partial class SliceBenchRunner
         await ReviewMaterialFoldersAsync();
         foreach (var section in Enum.GetValues<ShellSection>())
         {
+            MarkUiReviewProgress($"sections:{section}:navigate:before");
             await NavigateUiAsync(section);
+            MarkUiReviewProgress($"sections:{section}:navigate:after");
             if (section == ShellSection.Acts)
                 Select(Acts.Editor.Rows[0]);
             await Shot($"10-{section}.png");
+            MarkUiReviewProgress($"sections:{section}:actions:before");
             await ReviewActionsAsync(section);
+            MarkUiReviewProgress($"sections:{section}:actions:after");
+            MarkUiReviewProgress($"sections:{section}:width:420:before");
             var timer = System.Diagnostics.Stopwatch.StartNew();
             window.Width = 420;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Check($"Минимальная ширина {section}", Math.Abs(window.ActualWidth - 420) < 2 &&
                 timer.Elapsed < TimeSpan.FromSeconds(2) && shell.Section == section &&
                 shell.IsShellInspectorVisible == (shell.IsInspectorOpen && section is ShellSection.Object or ShellSection.Schemes), timer.Elapsed.ToString());
+            MarkUiReviewProgress($"sections:{section}:width:420:after");
             bool wasOpen = shell.IsInspectorOpen;
+            MarkUiReviewProgress($"sections:{section}:420:workspace:before");
             shell.IsInspectorOpen = false;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             var workspace = (Grid)window.FindName("WorkspaceViews");
@@ -212,124 +219,205 @@ internal sealed partial class SliceBenchRunner
                         scroll != null && scroll.ViewportWidth > 0 &&
                         (scroll.ExtentWidth <= scroll.ViewportWidth + 1 || scroll.ScrollableWidth > 0);
                 }), $"Видимых таблиц: {grids.Length}");
+            MarkUiReviewProgress($"sections:{section}:420:workspace:after");
+            MarkUiReviewProgress($"sections:{section}:420:restore-inspector:before");
             shell.IsInspectorOpen = wasOpen;
+            MarkUiReviewProgress($"sections:{section}:420:restore-inspector:after");
+            MarkUiReviewProgress($"sections:{section}:width:1360:before");
             window.Width = 1360;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            MarkUiReviewProgress($"sections:{section}:width:1360:after");
             Check($"Восстановление ширины {section}", shell.Section == section && Math.Abs(window.ActualWidth - 1360) < 2, "");
         }
 
+        MarkUiReviewProgress("materials:1360:navigate:before");
         await NavigateUiAsync(ShellSection.Materials);
+        MarkUiReviewProgress("materials:1360:navigate:after");
+        MarkUiReviewProgress("materials:420:resize:before");
         window.Width = 420;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress("materials:420:resize:after");
         var materialsView = window.MaterialsView;
         var materialInspector = (FrameworkElement)materialsView.FindName("MaterialInspectorPane");
         var materialsCenter = (ColumnDefinition)materialsView.FindName("MainAreaColumn");
         var topMenu = (Menu)window.FindName("TopMenuBar");
+        MarkUiReviewProgress("materials:420:initial-close:before");
         if (materialInspector.IsVisible)
             await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        MarkUiReviewProgress("materials:420:initial-close:after");
         bool globalInspectorOpen = shell.IsInspectorOpen;
         bool globalInspectorCollapsed = UiSettings.Current.InspectorCollapsed;
+        MarkUiReviewProgress("materials:420:open:before");
         await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        MarkUiReviewProgress("materials:420:open:after");
         Check("Меню открывает инспектор материалов на 420 DIP", materialInspector.IsVisible &&
             materialsCenter.ActualWidth < 1 && shell.IsInspectorOpen == globalInspectorOpen &&
             UiSettings.Current.InspectorCollapsed == globalInspectorCollapsed, "");
+        MarkUiReviewProgress("materials:420:check-open:before");
         var materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        MarkUiReviewProgress("materials:420:check-open:after");
         Check("Галочка меню показывает открытый инспектор материалов", materialMenuItem.IsChecked, "");
+        MarkUiReviewProgress("materials:420:close:before");
         await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        MarkUiReviewProgress("materials:420:close:after");
         Check("Меню закрывает инспектор материалов на 420 DIP", !materialInspector.IsVisible &&
             materialsCenter.ActualWidth > 0 && shell.IsInspectorOpen == globalInspectorOpen &&
             UiSettings.Current.InspectorCollapsed == globalInspectorCollapsed, "");
+        MarkUiReviewProgress("materials:420:check-closed:before");
         materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        MarkUiReviewProgress("materials:420:check-closed:after");
         Check("Галочка меню показывает закрытый инспектор материалов", !materialMenuItem.IsChecked, "");
+        MarkUiReviewProgress("materials:420:close-menu:before");
         topMenu.Items.OfType<MenuItem>().Single().IsSubmenuOpen = false;
+        MarkUiReviewProgress("materials:420:close-menu:after");
         foreach (double width in new[] { 420d, 1360d })
         {
+            MarkUiReviewProgress($"materials:{width}:resize:before");
             window.Width = width;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            MarkUiReviewProgress($"materials:{width}:resize:after");
+            MarkUiReviewProgress($"materials:{width}:prepare-inspector:before");
             materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
             if (!materialInspector.IsVisible)
                 await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
             materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            MarkUiReviewProgress($"materials:{width}:prepare-inspector:after");
             bool visibleBeforeDocuments = materialInspector.IsVisible;
             bool checkedBeforeDocuments = materialMenuItem.IsChecked;
             bool shellBeforeDocuments = shell.IsInspectorOpen;
             bool collapsedBeforeDocuments = UiSettings.Current.InspectorCollapsed;
+            MarkUiReviewProgress($"materials:{width}:close-menu-before-documents:before");
             foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;
+            MarkUiReviewProgress($"materials:{width}:close-menu-before-documents:after");
+            MarkUiReviewProgress($"materials:{width}:documents:before");
             shell.Materials.IsSelectedDocumentsTableMode = true;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             materialMenuItem = await ExpandTopMenuPathAsync(topMenu, true, "MenuCategoryView", "MenuViewInspector");
+            MarkUiReviewProgress($"materials:{width}:documents:after");
             bool disabledInDocuments = !materialMenuItem.IsEnabled && !materialMenuItem.IsChecked && !materialInspector.IsVisible;
+            MarkUiReviewProgress($"materials:{width}:disabled-click:before");
             materialMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            MarkUiReviewProgress($"materials:{width}:disabled-click:after");
+            MarkUiReviewProgress($"materials:{width}:close-menu-before-restore:before");
             foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;
+            MarkUiReviewProgress($"materials:{width}:close-menu-before-restore:after");
+            MarkUiReviewProgress($"materials:{width}:restore:before");
             shell.Materials.IsSelectedDocumentsTableMode = false;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             materialMenuItem = await ExpandTopMenuPathAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            MarkUiReviewProgress($"materials:{width}:restore:after");
             Check($"Инспектор материалов после таблицы документов {width} DIP",
                 visibleBeforeDocuments && checkedBeforeDocuments && disabledInDocuments && materialMenuItem.IsEnabled &&
                 materialInspector.IsVisible && materialMenuItem.IsChecked && shell.IsInspectorOpen == shellBeforeDocuments &&
                 UiSettings.Current.InspectorCollapsed == collapsedBeforeDocuments, "");
+            MarkUiReviewProgress($"materials:{width}:close-menu-after-restore:before");
             foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;
+            MarkUiReviewProgress($"materials:{width}:close-menu-after-restore:after");
         }
+        MarkUiReviewProgress("acts:420:resize:before");
         window.Width = 420;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress("acts:420:resize:after");
+        MarkUiReviewProgress("acts:420:navigate:before");
         await NavigateUiAsync(ShellSection.Acts);
         Select(Acts.Editor.Rows[0]);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress("acts:420:navigate:after");
         var actsView = window.ActsView;
         var actsGrid = (DataGrid)actsView.FindName("ActsGrid");
         var actsDetails = (FrameworkElement)actsView.FindName("DetailsPanel");
+        MarkUiReviewProgress("acts:420:initial-close:before");
         if (actsView.IsInspectorOpen)
             await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        MarkUiReviewProgress("acts:420:initial-close:after");
+        MarkUiReviewProgress("acts:420:open:before");
         await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        MarkUiReviewProgress("acts:420:open:after");
         Check("Меню открывает инспектор актов на 420 DIP", actsView.IsInspectorOpen && actsDetails.IsVisible && !actsGrid.IsVisible, "");
+        MarkUiReviewProgress("acts:420:close:before");
         await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+        MarkUiReviewProgress("acts:420:close:after");
         Check("Меню закрывает инспектор актов и возвращает таблицу", !actsView.IsInspectorOpen && !actsDetails.IsVisible &&
             actsGrid.IsVisible && actsGrid.ActualWidth > 0, "");
         foreach (bool closeFromMenu in new[] { true, false })
         {
+            MarkUiReviewProgress($"acts:420:open-{closeFromMenu}:before");
             actsView.IsInspectorOpen = true;
+            MarkUiReviewProgress($"acts:420:open-{closeFromMenu}:after");
+            MarkUiReviewProgress($"acts:1360:resize-{closeFromMenu}:before");
             window.Width = 1360;
+            MarkUiReviewProgress($"acts:1360:resize-{closeFromMenu}:after");
+            MarkUiReviewProgress($"acts:1360:idle-{closeFromMenu}:before");
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            MarkUiReviewProgress($"acts:1360:idle-{closeFromMenu}:after");
+            MarkUiReviewProgress($"acts:1360:open-{closeFromMenu}:before");
             shell.IsInspectorOpen = true;
             actsView.IsInspectorOpen = true;
+            MarkUiReviewProgress($"acts:1360:open-{closeFromMenu}:after");
+            MarkUiReviewProgress($"acts:1360:close-{closeFromMenu}:before");
             if (closeFromMenu)
                 await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
             else
                 actsView.CloseInspector();
+            MarkUiReviewProgress($"acts:1360:close-{closeFromMenu}:after");
+            MarkUiReviewProgress($"acts:420:close-{closeFromMenu}:resize:before");
             window.Width = 420;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            MarkUiReviewProgress($"acts:420:close-{closeFromMenu}:resize:after");
             Check($"Инспектор актов остаётся закрытым после расширения и сужения ({closeFromMenu})",
                 !actsView.IsInspectorOpen && !actsDetails.IsVisible && actsGrid.IsVisible && actsGrid.ActualWidth > 0, "");
+            MarkUiReviewProgress($"acts:420:restore-inspector-{closeFromMenu}:before");
             shell.IsInspectorOpen = false;
+            MarkUiReviewProgress($"acts:420:restore-inspector-{closeFromMenu}:after");
         }
+        MarkUiReviewProgress("acts:1360:resize:before");
         window.Width = 1360;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress("acts:1360:resize:after");
 
         bool inspectorWasOpen = shell.IsInspectorOpen;
         double savedInspectorWidth = shell.InspectorWidth;
         foreach (var section in new[] { ShellSection.Acts, ShellSection.Materials })
         {
+            MarkUiReviewProgress($"inspector:{section}:1360:navigate:before");
             await NavigateUiAsync(section);
+            MarkUiReviewProgress($"inspector:{section}:1360:navigate:after");
+            MarkUiReviewProgress($"inspector:{section}:1360:layout:before");
             shell.InspectorWidth = 510;
             shell.IsInspectorOpen = true;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            MarkUiReviewProgress($"inspector:{section}:1360:layout:after");
             bool IsSectionInspectorVisible() => section == ShellSection.Acts
                 ? actsView.IsInspectorOpen && actsDetails.IsVisible
                 : materialInspector.IsVisible;
             bool initiallyVisible = IsSectionInspectorVisible();
+            MarkUiReviewProgress($"inspector:{section}:1360:close:before");
             await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            MarkUiReviewProgress($"inspector:{section}:1360:close:after");
             bool closed = !shell.IsInspectorOpen && UiSettings.Current.InspectorCollapsed && !IsSectionInspectorVisible();
+            MarkUiReviewProgress($"inspector:{section}:1360:open:before");
             await InvokeTopMenuCommandAsync(topMenu, "MenuCategoryView", "MenuViewInspector");
+            MarkUiReviewProgress($"inspector:{section}:1360:open:after");
             Check($"Меню закрывает и открывает инспектор {section} на 1360 DIP",
                 initiallyVisible && closed && shell.IsInspectorOpen && !UiSettings.Current.InspectorCollapsed &&
                 IsSectionInspectorVisible() && shell.InspectorWidth == 510 && UiSettings.Current.InspectorWidth == 510, "");
+            MarkUiReviewProgress($"inspector:{section}:1360:design-navigate:before");
             await NavigateUiAsync(ShellSection.Design);
+            MarkUiReviewProgress($"inspector:{section}:1360:design-navigate:after");
+            MarkUiReviewProgress($"inspector:{section}:1360:design-menu:before");
             var disabledInspector = await ExpandTopMenuPathAsync(topMenu, true, "MenuCategoryView", "MenuViewInspector");
+            MarkUiReviewProgress($"inspector:{section}:1360:design-menu:after");
             Check($"Команда инспектора недоступна и не отмечена после {section}",
                 !disabledInspector.IsEnabled && !disabledInspector.IsChecked, "");
+            MarkUiReviewProgress($"inspector:{section}:1360:design-close-menu:before");
             foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;
+            MarkUiReviewProgress($"inspector:{section}:1360:design-close-menu:after");
+            MarkUiReviewProgress($"inspector:{section}:1360:return-navigate:before");
             await NavigateUiAsync(section);
+            MarkUiReviewProgress($"inspector:{section}:1360:return-navigate:after");
+            MarkUiReviewProgress($"inspector:{section}:1360:return-layout:before");
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            MarkUiReviewProgress($"inspector:{section}:1360:return-layout:after");
             var sectionColumn = (ColumnDefinition)(section == ShellSection.Acts
                 ? actsView.FindName("EditorColumn") : materialsView.FindName("InspectorColumn"));
             Check($"Фактическая ширина инспектора {section} после переключения", IsSectionInspectorVisible() &&
@@ -340,16 +428,21 @@ internal sealed partial class SliceBenchRunner
         shell.IsInspectorOpen = true;
         foreach (var section in Enum.GetValues<ShellSection>())
         {
+            MarkUiReviewProgress($"inspector:{section}:1360:navigate-all:before");
             await NavigateUiAsync(section);
+            MarkUiReviewProgress($"inspector:{section}:1360:navigate-all:after");
             Check($"Инспектор раздела {section}",
                 shell.IsShellInspectorVisible == (section is ShellSection.Object or ShellSection.Schemes) &&
                 shell.IsInspectorOpen && shell.InspectorWidth == 510, "");
         }
+        MarkUiReviewProgress("object:1360:inspector:before");
         await NavigateUiAsync(ShellSection.Object);
         var centerColumn = (ColumnDefinition)window.FindName("WorkspaceCenterColumn");
         var inspectorColumn = (ColumnDefinition)window.FindName("ShellInspectorColumn");
+        MarkUiReviewProgress("object:420:resize:before");
         window.Width = 420;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress("object:420:resize:after");
         Check("Инспектор на 420 DIP занимает рабочую область", centerColumn.ActualWidth < 1 && inspectorColumn.ActualWidth > 0, "");
         var inspector = (FrameworkElement)window.FindName("ShellInspector");
         var closeButton = ExcelGridController.FindVisualChildren<Button>(inspector)
@@ -360,39 +453,60 @@ internal sealed partial class SliceBenchRunner
             new Rect(window.RenderSize).Contains(closeButton.TransformToAncestor(window).TransformBounds(new Rect(closeButton.RenderSize)));
         var closeProvider = closeAccessible && closeButton != null
             ? new ButtonAutomationPeer(closeButton).GetPattern(PatternInterface.Invoke) as IInvokeProvider : null;
+        MarkUiReviewProgress("object:420:close:before");
         closeProvider?.Invoke();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress("object:420:close:after");
         Check("Закрытие инспектора на 420 DIP возвращает центр", closeProvider != null && !shell.IsInspectorOpen &&
             centerColumn.ActualWidth > 0 && inspectorColumn.ActualWidth < 1, "");
+        MarkUiReviewProgress("object:420:reopen:before");
         shell.IsInspectorOpen = true;
+        MarkUiReviewProgress("object:420:reopen:after");
+        MarkUiReviewProgress("object:1360:resize:before");
         window.Width = 1360;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress("object:1360:resize:after");
         Check("Ширина инспектора восстанавливается после сужения", centerColumn.ActualWidth > 0 &&
             Math.Abs(inspectorColumn.ActualWidth - 510) < 2 && shell.InspectorWidth == 510, "");
+        MarkUiReviewProgress("object:960:sidebar:before");
         window.Width = 960;
         shell.IsSidebarCollapsed = false;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         double expandedWidth = inspectorColumn.ActualWidth;
         shell.IsSidebarCollapsed = true;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress("object:960:sidebar:after");
         Check("Инспектор пересчитывается при сворачивании навигации",
             double.IsFinite(expandedWidth) && double.IsFinite(inspectorColumn.ActualWidth) &&
             inspectorColumn.ActualWidth > expandedWidth && shell.InspectorWidth == 510, "");
         shell.IsSidebarCollapsed = savedSidebar;
+        MarkUiReviewProgress("object:1360:restore-width:before");
         window.Width = 1360;
+        MarkUiReviewProgress("object:1360:restore-width:after");
         shell.InspectorWidth = savedInspectorWidth;
         shell.IsInspectorOpen = inspectorWasOpen;
+        MarkUiReviewProgress("object:1360:inspector:after");
 
+        MarkUiReviewProgress("schemes:1360:navigate:before");
         await NavigateUiAsync(ShellSection.Schemes);
+        MarkUiReviewProgress("schemes:1360:navigate:after");
+        MarkUiReviewProgress("schemes:1360:find:before");
         shell.Schemes.OpenFindCommand.Execute(null);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Check("В схемах поиск открывается поверх реестра", shell.Schemes.IsFindBarOpen &&
             ExcelGridController.FindVisualChildren<Controls.InlineFindReplaceBar>(window).Any(bar => bar.IsVisible), "");
         shell.Schemes.IsFindBarOpen = false;
+        MarkUiReviewProgress("schemes:1360:find:after");
 
+        MarkUiReviewProgress($"materials:{window.Width}:schemes-transition:before");
         shell.Section = ShellSection.Materials;
+        MarkUiReviewProgress($"materials:{window.Width}:schemes-transition:after");
+        MarkUiReviewProgress($"materials:{window.Width}:library-enable:before");
         shell.Materials.IsLibraryMode = true;
+        MarkUiReviewProgress($"materials:{window.Width}:library-enable:after");
+        MarkUiReviewProgress($"materials:{window.Width}:library-shot:before");
         await Shot("21-library.png");
+        MarkUiReviewProgress($"materials:{window.Width}:library-shot:after");
         shell.Materials.IsLibraryMode = false;
         shell.Section = ShellSection.Acts;
         var first = Acts.Editor.Rows[0];
@@ -462,9 +576,11 @@ internal sealed partial class SliceBenchRunner
             foreach (int width in new[] { 1360, 680, 460 })
             foreach (var mode in Enum.GetValues<ToolbarLabelMode>())
             {
+                MarkUiReviewProgress($"actions:{section}:{width}:{mode}:change:before");
                 window.Width = width;
                 settings.ToolbarLabelMode = mode;
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                MarkUiReviewProgress($"actions:{section}:{width}:{mode}:change:after");
                 var actions = ExcelGridController.FindVisualChildren<ButtonBase>(window)
                     .Where(b => b.IsVisible && (ActionLabels.GetGlyph(b) != null ||
                         b.Content is StackPanel stack && stack.Children.OfType<TextBlock>().Any(t => t.Name.EndsWith("ButtonLabel")))).ToArray();
@@ -485,10 +601,12 @@ internal sealed partial class SliceBenchRunner
         }
         finally
         {
+            MarkUiReviewProgress($"actions:{section}:{original.Width}:{original.ToolbarLabelMode}:restore:before");
             (window.Width, settings.ToolbarLabelMode) = original;
             shell.IsInspectorOpen = inspectorOpen;
             if (folders != null) folders.IsExpanded = expanded;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            MarkUiReviewProgress($"actions:{section}:{original.Width}:{original.ToolbarLabelMode}:restore:after");
         }
     }
 
@@ -625,8 +743,12 @@ internal sealed partial class SliceBenchRunner
 
     private async Task<MenuItem> ExpandTopMenuPathAsync(Menu topMenu, bool allowDisabled, params string[] pathIds)
     {
+        MarkUiReviewProgress($"menu:{window.Width}:update-layout:before");
         window.UpdateLayout();
+        MarkUiReviewProgress($"menu:{window.Width}:update-layout:after");
+        MarkUiReviewProgress($"menu:{window.Width}:idle:before");
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress($"menu:{window.Width}:idle:after");
         if (!topMenu.IsVisible)
             throw new InvalidOperationException("Верхнее меню TopMenuBar скрыто.");
         ItemsControl current = topMenu;
@@ -634,23 +756,29 @@ internal sealed partial class SliceBenchRunner
         {
             var compactRoot = topMenu.Items.OfType<MenuItem>()
                 .Single(item => Equals(AutomationProperties.GetAutomationId(item), "CompactMenuButton"));
+            MarkUiReviewProgress($"menu:{window.Width}:compact:before");
             await UntilAsync(() => compactRoot.IsVisible);
             ((IExpandCollapseProvider)new MenuItemAutomationPeer(compactRoot).GetPattern(PatternInterface.ExpandCollapse)!).Expand();
             await UntilAsync(() => compactRoot.IsSubmenuOpen);
+            MarkUiReviewProgress($"menu:{window.Width}:compact:after");
             current = compactRoot;
         }
         for (int i = 0; i < pathIds.Length - 1; i++)
         {
             var parent = current.Items.OfType<MenuItem>()
                 .Single(item => Equals(AutomationProperties.GetAutomationId(item), pathIds[i]));
+            MarkUiReviewProgress($"menu:{window.Width}:level-{i}:before");
             await UntilAsync(() => parent.IsVisible);
             ((IExpandCollapseProvider)new MenuItemAutomationPeer(parent).GetPattern(PatternInterface.ExpandCollapse)!).Expand();
             await UntilAsync(() => parent.IsSubmenuOpen);
+            MarkUiReviewProgress($"menu:{window.Width}:level-{i}:after");
             current = parent;
         }
         var target = current.Items.OfType<MenuItem>()
             .Single(item => Equals(AutomationProperties.GetAutomationId(item), pathIds[^1]));
+        MarkUiReviewProgress($"menu:{window.Width}:target:before");
         await UntilAsync(() => target.IsVisible && (allowDisabled || target.IsEnabled));
+        MarkUiReviewProgress($"menu:{window.Width}:target:after");
         return target;
     }
 
@@ -658,6 +786,7 @@ internal sealed partial class SliceBenchRunner
     {
         var target = await ExpandTopMenuPathAsync(topMenu, pathIds);
         var peer = new MenuItemAutomationPeer(target);
+        MarkUiReviewProgress($"menu:{window.Width}:invoke:before");
         if (peer.GetPattern(PatternInterface.Invoke) is IInvokeProvider invoke)
             invoke.Invoke();
         else if (peer.GetPattern(PatternInterface.Toggle) is IToggleProvider toggle)
@@ -665,6 +794,7 @@ internal sealed partial class SliceBenchRunner
         else
             throw new InvalidOperationException($"Пункт меню {pathIds[^1]} не поддерживает Invoke/Toggle.");
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MarkUiReviewProgress($"menu:{window.Width}:invoke:after");
     }
 
     private async Task<Window> OpenTopMenuDialogAsync(Menu topMenu, string title, params string[] pathIds)

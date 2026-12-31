@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -28,6 +29,107 @@ namespace DocSet.Desktop.Tests;
 
 public sealed class UiSettingsRecognitionBatchH34Tests
 {
+    [Theory]
+    [InlineData("sections:{section}:width:420", "window.Width = 420;")]
+    [InlineData("sections:{section}:420:restore-inspector", "shell.IsInspectorOpen = wasOpen;")]
+    [InlineData("materials:1360:navigate", "await NavigateUiAsync(ShellSection.Materials);")]
+    [InlineData("materials:420:resize", "window.Width = 420;")]
+    [InlineData("materials:420:check-open", "await ExpandTopMenuPathAsync(")]
+    [InlineData("materials:420:close-menu", "topMenu.Items.OfType<MenuItem>().Single().IsSubmenuOpen = false;")]
+    [InlineData("materials:{width}:close-menu-before-documents", "foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;")]
+    [InlineData("materials:{width}:documents", "shell.Materials.IsSelectedDocumentsTableMode = true;")]
+    [InlineData("materials:{width}:disabled-click", "materialMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));")]
+    [InlineData("materials:{width}:close-menu-before-restore", "foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;")]
+    [InlineData("materials:{width}:restore", "shell.Materials.IsSelectedDocumentsTableMode = false;")]
+    [InlineData("materials:{width}:close-menu-after-restore", "foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;")]
+    [InlineData("acts:420:navigate", "await NavigateUiAsync(ShellSection.Acts);")]
+    [InlineData("acts:420:initial-close", "if (actsView.IsInspectorOpen)")]
+    [InlineData("acts:420:initial-close", "await InvokeTopMenuCommandAsync(")]
+    [InlineData("acts:420:open-{closeFromMenu}", "actsView.IsInspectorOpen = true;")]
+    [InlineData("acts:1360:resize-{closeFromMenu}", "window.Width = 1360;")]
+    [InlineData("acts:1360:idle-{closeFromMenu}", "await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);")]
+    [InlineData("acts:1360:open-{closeFromMenu}", "shell.IsInspectorOpen = true;")]
+    [InlineData("acts:1360:close-{closeFromMenu}", "actsView.CloseInspector();")]
+    [InlineData("acts:420:close-{closeFromMenu}:resize", "window.Width = 420;")]
+    [InlineData("acts:420:restore-inspector-{closeFromMenu}", "shell.IsInspectorOpen = false;")]
+    [InlineData("inspector:{section}:1360:navigate", "await NavigateUiAsync(section);")]
+    [InlineData("inspector:{section}:1360:layout", "await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);")]
+    [InlineData("inspector:{section}:1360:close", "await InvokeTopMenuCommandAsync(")]
+    [InlineData("inspector:{section}:1360:open", "await InvokeTopMenuCommandAsync(")]
+    [InlineData("inspector:{section}:1360:design-navigate", "await NavigateUiAsync(ShellSection.Design);")]
+    [InlineData("inspector:{section}:1360:design-menu", "await ExpandTopMenuPathAsync(")]
+    [InlineData("inspector:{section}:1360:design-close-menu", "foreach (var item in topMenu.Items.OfType<MenuItem>()) item.IsSubmenuOpen = false;")]
+    [InlineData("inspector:{section}:1360:return-navigate", "await NavigateUiAsync(section);")]
+    [InlineData("inspector:{section}:1360:return-layout", "await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);")]
+    [InlineData("object:420:resize", "window.Width = 420;")]
+    [InlineData("object:420:reopen", "shell.IsInspectorOpen = true;")]
+    [InlineData("actions:{section}:{width}:{mode}:change", "window.Width = width;")]
+    [InlineData("actions:{section}:{width}:{mode}:change", "settings.ToolbarLabelMode = mode;")]
+    [InlineData("actions:{section}:{width}:{mode}:change", "await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);")]
+    [InlineData("actions:{section}:{original.Width}:{original.ToolbarLabelMode}:restore", "(window.Width, settings.ToolbarLabelMode) = original;")]
+    [InlineData("actions:{section}:{original.Width}:{original.ToolbarLabelMode}:restore", "await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);")]
+    [InlineData("object:1360:restore-width", "window.Width = 1360;")]
+    [InlineData("inspector:{section}:1360:navigate-all", "await NavigateUiAsync(section);")]
+    [InlineData("schemes:1360:navigate", "await NavigateUiAsync(ShellSection.Schemes);")]
+    [InlineData("schemes:1360:find", "shell.Schemes.OpenFindCommand.Execute(null);")]
+    [InlineData("materials:{window.Width}:schemes-transition", "shell.Section = ShellSection.Materials;")]
+    [InlineData("materials:{window.Width}:library-enable", "shell.Materials.IsLibraryMode = true;")]
+    [InlineData("materials:{window.Width}:library-shot", "await Shot(\"21-library.png\");")]
+    [InlineData("menu:{window.Width}:update-layout", "window.UpdateLayout();")]
+    [InlineData("menu:{window.Width}:idle", "await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);")]
+    [InlineData("menu:{window.Width}:compact", "PatternInterface.ExpandCollapse")]
+    [InlineData("menu:{window.Width}:level-{i}", "PatternInterface.ExpandCollapse")]
+    [InlineData("menu:{window.Width}:target", "await UntilAsync(")]
+    [InlineData("menu:{window.Width}:invoke", "invoke.Invoke();")]
+    public void Ui_review_progress_markers_surround_operations(string marker, string operation)
+    {
+        string source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..", "src", "DocSet.Desktop", "Bench", "SliceBenchRunner.UiReview.cs"));
+        source = Regex.Replace(source, @"/\*[\s\S]*?\*/", "");
+        source = Regex.Replace(source, @"//[^\r\n]*", "");
+        string prefix = @"(?m)^[ \t]*MarkUiReviewProgress\(\$?""";
+        var before = Regex.Match(source, prefix + Regex.Escape(marker + ":before") + "\"\\);");
+        var after = Regex.Match(source, prefix + Regex.Escape(marker + ":after") + "\"\\);");
+        Assert.True(before.Success && after.Success && before.Index < after.Index,
+            $"UI-review markers missing or out of order: {marker}");
+        string between = source.Substring(before.Index + before.Length, after.Index - before.Index - before.Length);
+        Assert.Matches(@"(?m)^[ \t]*[^\r\n]*" + Regex.Escape(operation), between);
+    }
+
+    [Theory]
+    [InlineData("sections:{section}:width:420", "sections:{section}:420:workspace", "sections:{section}:420:restore-inspector", "sections:{section}:width:1360")]
+    [InlineData("materials:420:close-menu", "materials:{width}:close-menu-before-documents", "materials:{width}:documents", "materials:{width}:disabled-click")]
+    [InlineData("materials:{width}:documents", "materials:{width}:disabled-click", "materials:{width}:close-menu-before-restore", "materials:{width}:restore")]
+    [InlineData("materials:{width}:close-menu-before-restore", "materials:{width}:restore", "materials:{width}:close-menu-after-restore", "acts:420:navigate")]
+    [InlineData("acts:420:navigate", "acts:420:initial-close", "acts:420:open", "acts:420:close")]
+    [InlineData("acts:420:open-{closeFromMenu}", "acts:1360:resize-{closeFromMenu}", "acts:1360:idle-{closeFromMenu}", "acts:1360:open-{closeFromMenu}")]
+    [InlineData("acts:1360:idle-{closeFromMenu}", "acts:1360:open-{closeFromMenu}", "acts:1360:close-{closeFromMenu}", "acts:420:close-{closeFromMenu}:resize")]
+    [InlineData("acts:1360:close-{closeFromMenu}", "acts:420:close-{closeFromMenu}:resize", "acts:420:restore-inspector-{closeFromMenu}", "acts:1360:resize")]
+    [InlineData("object:960:sidebar", "object:1360:restore-width", "schemes:1360:navigate", "schemes:1360:find")]
+    [InlineData("inspector:{section}:1360:navigate", "inspector:{section}:1360:layout", "inspector:{section}:1360:close", "inspector:{section}:1360:open")]
+    [InlineData("inspector:{section}:1360:design-menu", "inspector:{section}:1360:design-close-menu", "inspector:{section}:1360:return-navigate", "inspector:{section}:1360:return-layout")]
+    [InlineData("object:420:resize", "object:420:close", "object:420:reopen", "object:1360:resize")]
+    [InlineData("schemes:1360:navigate", "schemes:1360:find", "materials:{window.Width}:schemes-transition", "materials:{window.Width}:library-shot")]
+    [InlineData("menu:{window.Width}:update-layout", "menu:{window.Width}:idle", "menu:{window.Width}:compact", "menu:{window.Width}:level-{i}")]
+    public void Ui_review_progress_marker_pairs_follow_operation_order(string first, string second, string third, string fourth)
+    {
+        string source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..", "src", "DocSet.Desktop", "Bench", "SliceBenchRunner.UiReview.cs"));
+        source = Regex.Replace(source, @"/\*[\s\S]*?\*/", "");
+        source = Regex.Replace(source, @"//[^\r\n]*", "");
+        int previous = -1;
+        foreach (string marker in new[] { first, second, third, fourth })
+        {
+            foreach (string boundary in new[] { "before", "after" })
+            {
+                var match = Regex.Match(source, @"(?m)^[ \t]*MarkUiReviewProgress\(\$?""" +
+                    Regex.Escape(marker + ":" + boundary) + "\"\\);");
+                Assert.True(match.Success && match.Index > previous, $"UI-review marker missing or out of order: {marker}:{boundary}");
+                previous = match.Index;
+            }
+        }
+    }
+
     [Fact]
     public void Ui_review_batch_progress_markers_cover_post_result_waits()
     {
