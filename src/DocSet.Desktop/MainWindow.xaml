@@ -49,7 +49,7 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="CaptionButton" TargetType="Button">
-            <Setter Property="Width" Value="42" />
+            <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="36" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -179,8 +179,8 @@
     </Window.Resources>
 
     <DockPanel x:Name="RootShell" Background="{DynamicResource AppBackgroundBrush}" LastChildFill="True">
-        <!-- ===== Единая верхняя панель (WindowChrome: бренд + все пункты меню + действия + кнопки окна) ===== -->
-        <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
+        <!-- ===== Единая верхняя панель (WindowChrome: объект + меню + действия + кнопки окна) ===== -->
+        <Border x:Name="TitleBar" DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="0,0,0,1" Height="36" Padding="6,0,0,0">
             <DockPanel LastChildFill="True">
                 <!-- Правая группа: быстрые действия + системные кнопки окна -->
@@ -189,26 +189,26 @@
                     <Button Style="{StaticResource IconButton}" Click="OnQuickThemeToggle" Margin="0,0,2,0"
                             AutomationProperties.AutomationId="QuickThemeToggle"
                             AutomationProperties.Name="Переключить тему" ToolTip="Переключить светлую / тёмную тему">
-                        <TextBlock Text="&#xE793;" Style="{StaticResource IconText}" />
+                        <TextBlock Text="&#xE793;" Style="{StaticResource IconText}" Foreground="{DynamicResource TextBrush}" />
                     </Button>
                     <Button Style="{StaticResource IconButton}" Click="OnFeedback" Margin="0,0,2,0"
                             AutomationProperties.AutomationId="FeedbackQuickButton"
                             AutomationProperties.Name="Обратная связь" ToolTip="Обратная связь (Ctrl+Alt+F)">
-                        <TextBlock Text="&#xED15;" Style="{StaticResource IconText}" />
+                        <TextBlock Text="&#xED15;" Style="{StaticResource IconText}" Foreground="{DynamicResource TextBrush}" />
                     </Button>
                     <Button Style="{StaticResource IconButton}" Click="OnOpenSettings" Margin="0,0,4,0"
                             AutomationProperties.AutomationId="SettingsQuickButton"
                             AutomationProperties.Name="Настройки" ToolTip="Настройки DocSet (Ctrl+,)">
-                        <TextBlock Text="&#xE713;" Style="{StaticResource IconText}" />
+                        <TextBlock Text="&#xE713;" Style="{StaticResource IconText}" Foreground="{DynamicResource TextBrush}" />
                     </Button>
                     <Button Style="{StaticResource SegmentButton}" Command="{Binding Acts.SaveCommand}" Margin="0,0,6,0"
                             AutomationProperties.AutomationId="SaveObject"
                             ToolTip="Сохранить изменения (Ctrl+S)" AutomationProperties.Name="Сохранить изменения"
                             Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE74E;" Style="{StaticResource IconText}" />
+                            <TextBlock Text="&#xE74E;" Style="{StaticResource IconText}" Foreground="{DynamicResource TextBrush}" />
                             <TextBlock Text="Сохранить" Margin="5,0,0,0" VerticalAlignment="Center"
-                                       Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}" />
+                                       Visibility="{Binding HideSaveLabel, Converter={StaticResource InverseVisibility}}" />
                             <Ellipse Width="6" Height="6" Fill="{DynamicResource WarningDotBrush}" Margin="5,0,0,0"
                                      ToolTip="Есть несохранённые изменения" VerticalAlignment="Center"
                                      Visibility="{Binding Acts.HasUnsavedChanges, Converter={StaticResource BoolToVisibility}}" />
@@ -222,25 +222,68 @@
                             ToolTip="Закрыть" AutomationProperties.Name="Закрыть" />
                 </StackPanel>
 
-                <!-- Левая группа: Кнопка навигации, бренд DocSet, объект, все пункты меню в одну строку -->
+                <!-- Левая группа: Кнопка навигации, объект и меню -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Style="{StaticResource IconButton}" Command="{Binding ToggleSidebarCommand}" Margin="0,0,4,0"
                             Visibility="{Binding ShowSidebarToggle, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.AutomationId="ToggleSidebarButton"
                             ToolTip="Свернуть или развернуть разделы" AutomationProperties.Name="Свернуть или развернуть разделы">
-                        <TextBlock Text="&#xE700;" Style="{StaticResource IconText}" />
+                        <TextBlock Text="&#xE700;" Style="{StaticResource IconText}" Foreground="{DynamicResource TextBrush}" />
                     </Button>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0,8,0"
-                                Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}">
-                        <Border Width="7" Height="7" CornerRadius="2" Background="{DynamicResource AccentBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
-                        <TextBlock Text="DocSet" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <Menu x:Name="TopMenuBar" Style="{StaticResource TopBarMenu}" Margin="0,0,8,0"
+                    <Grid VerticalAlignment="Center">
+                        <ToggleButton x:Name="ObjectPicker" Style="{StaticResource CompactToggleButton}"
+                                      HorizontalAlignment="Left" MaxWidth="{Binding PickerWidth}" HorizontalContentAlignment="Left"
+                                      AutomationProperties.AutomationId="ObjectPicker"
+                                      ToolTip="{Binding CurrentObjectInfo}" AutomationProperties.Name="Выбор объекта">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" Style="{StaticResource IconText}" FontSize="10" Margin="6,0,0,0" />
+                                <TextBlock Text="{Binding CurrentObjectName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </ToggleButton>
+                        <Popup PlacementTarget="{Binding ElementName=ObjectPicker}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+                               Opened="OnObjectMenuOpened"
+                               IsOpen="{Binding IsChecked, ElementName=ObjectPicker, Mode=TwoWay}">
+                            <Border Style="{StaticResource PopupPanel}" Width="330" Button.Click="OnObjectMenuAction"
+                                    PreviewKeyDown="OnObjectMenuKey" KeyboardNavigation.TabNavigation="Cycle">
+                                <StackPanel>
+                                    <WrapPanel Margin="0,0,0,8">
+                                        <Button x:Name="CreateFromPicker" Style="{StaticResource PrimaryButton}" Content="Создать строительство" Command="{Binding CreateConstructionCommand}" />
+                                        <Button Style="{StaticResource ToolbarButton}" Content="Открыть папку…" Command="{Binding OpenFolderCommand}" />
+                                    </WrapPanel>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="260">
+                                        <StackPanel>
+                                            <TextBlock Text="Недавние" Style="{StaticResource ObjectListLabel}" Margin="0,4,0,2" Tag="{Binding Recent.Count}" />
+                                            <ItemsControl ItemsSource="{Binding Recent}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Style="{StaticResource ToolbarButton}" HorizontalContentAlignment="Left"
+                                                                Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}" ToolTip="{Binding Folder}">
+                                                            <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="Строительства" Style="{StaticResource ObjectListLabel}" Margin="0,8,0,2" Tag="{Binding ObjectGroups.Count}" />
+                                            <ItemsControl ItemsSource="{Binding ObjectGroups}" ItemTemplate="{StaticResource ConstructionGroupItem}" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                    <WrapPanel Margin="0,6,0,0" Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
+                                        <Button Style="{StaticResource ToolbarButton}" Content="Строительство…" Command="{Binding AssignConstructionCommand}" CommandParameter="{Binding CurrentLocation}" />
+                                        <Button Style="{StaticResource ToolbarButton}" Content="Закрыть объект" Command="{Binding CloseObjectCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <Menu x:Name="TopMenuBar" Style="{StaticResource TopBarMenu}" Margin="2,0"
                           AutomationProperties.AutomationId="ApplicationMenu"
                           MenuItem.SubmenuOpened="OnTopMenuSubmenuOpened">
+                        <MenuItem x:Name="ApplicationMenuRoot" Header="⋯" Style="{StaticResource TopBarMenuItem}"
+                                  AutomationProperties.AutomationId="CompactMenuButton" AutomationProperties.Name="Меню" ToolTip="Меню приложения">
                         <!-- 1. Файл -->
-                        <MenuItem x:Name="MenuCategoryFile" Header="Файл" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryFile">
+                        <MenuItem x:Name="MenuCategoryFile" Header="Файл" AutomationProperties.AutomationId="MenuCategoryFile">
                             <MenuItem x:Name="MenuFileCreateConstruction" Header="Создать строительство…"
                                       AutomationProperties.AutomationId="MenuFileCreateConstruction"
                                       Command="{Binding CreateConstructionCommand}" />
@@ -273,7 +316,7 @@
                         </MenuItem>
 
                         <!-- 2. Правка -->
-                        <MenuItem x:Name="MenuCategoryEdit" Header="Правка" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryEdit">
+                        <MenuItem x:Name="MenuCategoryEdit" Header="Правка" AutomationProperties.AutomationId="MenuCategoryEdit">
                             <MenuItem x:Name="MenuEditUndo" Header="Отменить" InputGestureText="Ctrl+Z"
                                       AutomationProperties.AutomationId="MenuEditUndo"
                                       Command="{Binding Acts.UndoCommand}" IsEnabled="{Binding HasObject}" />
@@ -287,7 +330,7 @@
                         </MenuItem>
 
                         <!-- 3. Вид -->
-                        <MenuItem x:Name="MenuCategoryView" Header="Вид" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryView">
+                        <MenuItem x:Name="MenuCategoryView" Header="Вид" AutomationProperties.AutomationId="MenuCategoryView">
                             <MenuItem x:Name="MenuViewTheme" Header="Тема" AutomationProperties.AutomationId="MenuViewTheme">
                                 <MenuItem x:Name="MenuThemeSystem" Header="Системная (как в Windows)" Tag="System"
                                           AutomationProperties.AutomationId="MenuThemeSystem" Click="OnTheme" IsCheckable="True" />
@@ -337,7 +380,7 @@
                         </MenuItem>
 
                         <!-- 4. Настройки -->
-                        <MenuItem x:Name="MenuCategorySettings" Header="Настройки" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategorySettings">
+                        <MenuItem x:Name="MenuCategorySettings" Header="Настройки" AutomationProperties.AutomationId="MenuCategorySettings">
                             <MenuItem x:Name="MenuSettingsOpen" Header="Все настройки…" InputGestureText="Ctrl+,"
                                       AutomationProperties.AutomationId="MenuSettingsOpen"
                                       Click="OnOpenSettings" />
@@ -356,7 +399,7 @@
                         </MenuItem>
 
                         <!-- 5. Инструменты -->
-                        <MenuItem x:Name="MenuCategoryTools" Header="Инструменты" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryTools">
+                        <MenuItem x:Name="MenuCategoryTools" Header="Инструменты" AutomationProperties.AutomationId="MenuCategoryTools">
                             <MenuItem x:Name="MenuToolsRecognition" Header="Распознавание документов…"
                                       AutomationProperties.AutomationId="MenuToolsRecognition"
                                       Click="OnOpenRecognitionWorkspace" IsEnabled="{Binding HasObject}" />
@@ -373,7 +416,7 @@
                         </MenuItem>
 
                         <!-- 6. Справка -->
-                        <MenuItem x:Name="MenuCategoryHelp" Header="Справка" Style="{StaticResource TopBarMenuItem}" AutomationProperties.AutomationId="MenuCategoryHelp">
+                        <MenuItem x:Name="MenuCategoryHelp" Header="Справка" AutomationProperties.AutomationId="MenuCategoryHelp">
                             <MenuItem Header="Обратная связь…" InputGestureText="Ctrl+Alt+F"
                                       AutomationProperties.AutomationId="MenuHelpFeedback" Click="OnFeedback" />
                             <MenuItem Header="Мои обращения…" AutomationProperties.AutomationId="MenuHelpMyFeedback" Click="OnMyFeedback" />
@@ -384,59 +427,14 @@
                                       AutomationProperties.AutomationId="MenuHelpAbout"
                                       Click="OnAbout" />
                         </MenuItem>
+                        </MenuItem>
                     </Menu>
-                    <Grid VerticalAlignment="Center">
-                        <ToggleButton x:Name="ObjectPicker" Style="{StaticResource CompactToggleButton}"
-                                      HorizontalAlignment="Left" MaxWidth="260" HorizontalContentAlignment="Left"
-                                      AutomationProperties.AutomationId="ObjectPicker"
-                                      ToolTip="Сменить, создать или открыть объект" AutomationProperties.Name="Выбор объекта">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" Style="{StaticResource IconText}" FontSize="10" Margin="6,0,0,0" />
-                                <TextBlock Text="{Binding CurrentObjectName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            </DockPanel>
-                        </ToggleButton>
-                        <Popup PlacementTarget="{Binding ElementName=ObjectPicker}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
-                               Opened="OnObjectMenuOpened"
-                               IsOpen="{Binding IsChecked, ElementName=ObjectPicker, Mode=TwoWay}">
-                            <Border Style="{StaticResource PopupPanel}" Width="330" Button.Click="OnObjectMenuAction"
-                                    PreviewKeyDown="OnObjectMenuKey" KeyboardNavigation.TabNavigation="Cycle">
-                                <StackPanel>
-                                    <WrapPanel Margin="0,0,0,8">
-                                        <Button x:Name="CreateFromPicker" Style="{StaticResource PrimaryButton}" Content="Создать строительство" Command="{Binding CreateConstructionCommand}" />
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Открыть папку…" Command="{Binding OpenFolderCommand}" />
-                                    </WrapPanel>
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="260">
-                                        <StackPanel>
-                                            <TextBlock Text="Недавние" Style="{StaticResource ObjectListLabel}" Margin="0,4,0,2" Tag="{Binding Recent.Count}" />
-                                            <ItemsControl ItemsSource="{Binding Recent}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Style="{StaticResource ToolbarButton}" HorizontalContentAlignment="Left"
-                                                                Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                CommandParameter="{Binding}" ToolTip="{Binding Folder}">
-                                                            <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-                                                        </Button>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <TextBlock Text="Строительства" Style="{StaticResource ObjectListLabel}" Margin="0,8,0,2" Tag="{Binding ObjectGroups.Count}" />
-                                            <ItemsControl ItemsSource="{Binding ObjectGroups}" ItemTemplate="{StaticResource ConstructionGroupItem}" />
-                                        </StackPanel>
-                                    </ScrollViewer>
-                                    <WrapPanel Margin="0,6,0,0" Visibility="{Binding HasObject, Converter={StaticResource BoolToVisibility}}">
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Строительство…" Command="{Binding AssignConstructionCommand}" CommandParameter="{Binding CurrentLocation}" />
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Закрыть объект" Command="{Binding CloseObjectCommand}" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                        </Popup>
-                    </Grid>
                 </StackPanel>
 
                 <!-- Центральное место глобального поиска / быстрого поиска документов -->
-                <Grid Margin="8,0" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                <Grid Margin="2,0" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                     <Button x:Name="GlobalSearchButton" Style="{StaticResource SegmentButton}" Click="OnObjectFiles"
-                            Background="{DynamicResource SurfaceAltBrush}" MaxWidth="280" HorizontalAlignment="Right"
+                            Background="{DynamicResource SurfaceAltBrush}" MaxWidth="280" HorizontalAlignment="Center"
                             HorizontalContentAlignment="Stretch" Padding="8,2"
                             WindowChrome.IsHitTestVisibleInChrome="True"
                             AutomationProperties.AutomationId="GlobalSearchTrigger"
@@ -449,12 +447,12 @@
                                     Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}">
                                 <TextBlock Text="Ctrl+Shift+F" Style="{StaticResource MicroCaptionText}" />
                             </Border>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="11" Foreground="{DynamicResource FaintTextBrush}" Margin="0,0,6,0" />
-                                <TextBlock Text="Поиск документов объекта…" Foreground="{DynamicResource FaintTextBrush}"
+                            <DockPanel VerticalAlignment="Center">
+                                <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="11" Foreground="{DynamicResource TextBrush}" Margin="0,0,6,0" />
+                                <TextBlock Text="Поиск документов объекта…" Foreground="{DynamicResource TextBrush}"
                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                            Visibility="{Binding IsVeryNarrowWindow, Converter={StaticResource InverseVisibility}}" />
-                            </StackPanel>
+                            </DockPanel>
                         </DockPanel>
                     </Button>
                 </Grid>

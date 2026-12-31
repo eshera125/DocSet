@@ -14,11 +14,7 @@ namespace DocSet.Desktop;
 public partial class MainWindow : Window
 {
     private readonly List<Task> _recognitionRetention = [];
-    private readonly MenuItem[] _topMenuCategories;
-    private readonly MenuItem _compactMenuRoot;
-    private readonly Style? _topBarMenuItemStyle;
     private Func<string, bool>? _confirmDeleteHandler;
-    private bool _compactMenuActive;
     private void OnOpenSettings(object sender, RoutedEventArgs e)
         => OpenSettingsCenter(SettingsSection.General);
 
@@ -112,17 +108,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _topBarMenuItemStyle = TryFindResource("TopBarMenuItem") as Style;
-        _topMenuCategories =
-        [
-            MenuCategoryFile,
-            MenuCategoryEdit,
-            MenuCategoryView,
-            MenuCategorySettings,
-            MenuCategoryTools,
-            MenuCategoryHelp,
-        ];
-        _compactMenuRoot = CreateCompactMenuRoot();
         _draftTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
         {
             Interval = TimeSpan.FromSeconds(20),
@@ -137,7 +122,6 @@ public partial class MainWindow : Window
             {
                 shell.PropertyChanged += OnShellPropertyChanged;
                 shell.SetWindowWidth(ActualWidth);
-                SetCompactMenuMode(shell.IsCompactMenu);
                 shell.ConfirmUnsaved = ConfirmUnsaved;
                 shell.OfferDraft = session =>
                 {
@@ -183,11 +167,6 @@ public partial class MainWindow : Window
     private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not ShellViewModel shell) return;
-        if (e.PropertyName == nameof(ShellViewModel.IsCompactMenu))
-        {
-            SetCompactMenuMode(shell.IsCompactMenu);
-            return;
-        }
         if (e.PropertyName is nameof(ShellViewModel.IsInspectorOpen)
             or nameof(ShellViewModel.IsInspectorVisible)
             or nameof(ShellViewModel.IsShellInspectorVisible)
@@ -292,7 +271,6 @@ public partial class MainWindow : Window
         if (DataContext is ShellViewModel shell)
         {
             shell.SetWindowWidth(e.NewSize.Width);
-            SetCompactMenuMode(shell.IsCompactMenu);
             UpdateShellInspectorLayout(shell);
         }
     }
@@ -378,58 +356,7 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    internal bool IsCompactMenuMode => _compactMenuActive;
-
-    private MenuItem CreateCompactMenuRoot()
-    {
-        var icon = new TextBlock { Text = "\uE700", VerticalAlignment = VerticalAlignment.Center };
-        if (TryFindResource("IconText") is Style iconStyle) icon.Style = iconStyle;
-        var label = new TextBlock { Text = "Меню", Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var header = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        header.Children.Add(icon);
-        header.Children.Add(label);
-
-        var item = new MenuItem
-        {
-            Header = header,
-            Style = _topBarMenuItemStyle,
-            ToolTip = "Меню приложения",
-        };
-        System.Windows.Automation.AutomationProperties.SetAutomationId(item, "CompactMenuButton");
-        System.Windows.Automation.AutomationProperties.SetName(item, "Меню");
-        return item;
-    }
-
-    internal void SetCompactMenuMode(bool compact)
-    {
-        if (_compactMenuActive == compact) return;
-        _compactMenuRoot.IsSubmenuOpen = false;
-        foreach (var category in _topMenuCategories)
-            category.IsSubmenuOpen = false;
-
-        if (compact)
-        {
-            foreach (var category in _topMenuCategories)
-            {
-                TopMenuBar.Items.Remove(category);
-                category.ClearValue(StyleProperty);
-                _compactMenuRoot.Items.Add(category);
-            }
-            if (!TopMenuBar.Items.Contains(_compactMenuRoot))
-                TopMenuBar.Items.Add(_compactMenuRoot);
-        }
-        else
-        {
-            TopMenuBar.Items.Remove(_compactMenuRoot);
-            foreach (var category in _topMenuCategories)
-            {
-                _compactMenuRoot.Items.Remove(category);
-                category.Style = _topBarMenuItemStyle;
-                TopMenuBar.Items.Add(category);
-            }
-        }
-        _compactMenuActive = compact;
-    }
+    internal bool IsCompactMenuMode => TopMenuBar.Items.Count == 1 && TopMenuBar.Items[0] == ApplicationMenuRoot;
 
     private void OnTopMenuSubmenuOpened(object sender, RoutedEventArgs e)
     {

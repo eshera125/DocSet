@@ -153,32 +153,32 @@ public sealed class UiFoundationH31Tests
         Assert.True(shell.IsSidebarCompact);
         Assert.False(shell.ShowSidebarToggle);
         Assert.False(shell.IsVeryNarrowWindow);
-        Assert.True(shell.IsCompactMenu);
+        Assert.True(shell.HideSaveLabel);
 
         shell.SetWindowWidth(520);
         Assert.True(shell.IsVeryNarrowWindow);
-        Assert.True(shell.IsCompactMenu);
+        Assert.True(shell.HideSaveLabel);
 
         shell.SetWindowWidth(960);
         Assert.False(shell.IsVeryNarrowWindow);
-        Assert.False(shell.IsCompactMenu);
+        Assert.False(shell.HideSaveLabel);
 
         UiSettings.Current.BaseFontSize = 16.0;
         shell.RefreshAppearanceSummary();
-        Assert.True(shell.IsCompactMenu);
+        Assert.True(shell.HideSaveLabel);
 
         UiSettings.Current.BaseFontSize = UiSettings.DefaultBaseFontSize;
         shell.RefreshAppearanceSummary();
-        Assert.False(shell.IsCompactMenu);
+        Assert.False(shell.HideSaveLabel);
 
         shell.SetWindowWidth(1280);
         Assert.False(shell.IsVeryNarrowWindow);
-        Assert.False(shell.IsCompactMenu);
+        Assert.False(shell.HideSaveLabel);
         Assert.True(shell.ShowSidebarToggle);
     });
 
     [Fact]
-    public void MainWindow_switches_TopMenuBar_into_compact_menu_on_narrow_width_and_uses_DIP_font_labels() => DesktopHarness.Sta(() =>
+    public void MainWindow_keeps_all_categories_under_one_menu_and_uses_DIP_font_labels() => DesktopHarness.Sta(() =>
     {
         EnsureWpfResources();
         var previousConfirmDelete = SectionViewModel.ConfirmDelete;
@@ -190,8 +190,8 @@ public sealed class UiFoundationH31Tests
             var topMenu = (Menu)window.FindName("TopMenuBar");
 
             Assert.Equal(Visibility.Visible, topMenu.Visibility);
-            Assert.False(window.IsCompactMenuMode);
-            Assert.Equal(6, topMenu.Items.OfType<MenuItem>().Count());
+            Assert.True(window.IsCompactMenuMode);
+            Assert.Equal(6, Assert.Single(topMenu.Items.OfType<MenuItem>()).Items.Count);
 
             foreach (double size in UiSettings.AllowedBaseFontSizes)
             {
@@ -203,7 +203,7 @@ public sealed class UiFoundationH31Tests
 
             harness.Shell.SetWindowWidth(520);
             Assert.True(harness.Shell.IsVeryNarrowWindow);
-            Assert.True(harness.Shell.IsCompactMenu);
+            Assert.True(harness.Shell.HideSaveLabel);
             Assert.True(window.IsCompactMenuMode);
             Assert.Equal(Visibility.Visible, topMenu.Visibility);
 
@@ -216,8 +216,8 @@ public sealed class UiFoundationH31Tests
             Assert.True(EnumerateMenu(topMenu).Single(m => AutomationProperties.GetAutomationId(m) == "MenuFont15").IsChecked);
 
             harness.Shell.SetWindowWidth(1280);
-            Assert.False(window.IsCompactMenuMode);
-            Assert.Equal(6, topMenu.Items.OfType<MenuItem>().Count());
+            Assert.True(window.IsCompactMenuMode);
+            Assert.Equal(6, Assert.Single(topMenu.Items.OfType<MenuItem>()).Items.Count);
         }
         finally
         {

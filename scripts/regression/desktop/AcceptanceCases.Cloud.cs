@@ -73,6 +73,7 @@ internal sealed partial class AcceptanceCases
             Keys = new Dictionary<Guid, byte[]>()
         }));
         var (process, main) = Start();
+        Expand("CompactMenuButton");
         Expand("MenuCategorySettings");
         Expand("MenuSettingsAi");
         Invoke(InProcessById(process, "MenuSettingsAiAdvanced", ControlType.MenuItem));
@@ -108,6 +109,7 @@ internal sealed partial class AcceptanceCases
                 File.WriteAllText(journal, JsonSerializer.Serialize(new { Version = 2, Settings = settings, Charges = history }));
                 string spend = $"подтверждено {count} USD";
                 var timer = Stopwatch.StartNew();
+                Expand("CompactMenuButton");
                 Expand("MenuCategorySettings");
                 Expand("MenuSettingsAi");
                 Invoke(InProcessById(process, "MenuSettingsAiAdvanced", ControlType.MenuItem));

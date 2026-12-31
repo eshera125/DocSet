@@ -51,6 +51,29 @@ internal sealed partial class SliceBenchRunner
         await CreateReviewObjectAsync();
         await NavigateUiAsync(ShellSection.Acts);
         await Shot("01-empty-acts.png");
+        foreach (var theme in new[] { UiTheme.Dark, UiTheme.Light })
+        foreach (var width in new[] { 460, 680, 1360 })
+        {
+            UiSettings.Current.Theme = theme;
+            ((App)System.Windows.Application.Current).ApplyAppearance();
+            window.Width = width;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var bar = (Border)window.FindName("TitleBar");
+            var surface = ((SolidColorBrush)bar.Background).Color;
+            var buttons = ExcelGridController.FindVisualChildren<Control>(bar)
+                .Where(b => b.IsVisible && b is ButtonBase or MenuItem).ToArray();
+            static double Luminance(Color color) => 0.2126 * color.ScR + 0.7152 * color.ScG + 0.0722 * color.ScB;
+            static double Contrast(Color a, Color b)
+            {
+                double ratio = (Luminance(a) + 0.05) / (Luminance(b) + 0.05);
+                return Math.Max(ratio, 1 / ratio);
+            }
+            Check($"Верхняя строка {theme} {width}", buttons.Length >= 10 && buttons.All(b =>
+                new Rect(bar.RenderSize).Contains(b.TransformToAncestor(bar).TransformBounds(new Rect(b.RenderSize))) &&
+                ExcelGridController.FindVisualChildren<TextBlock>(b).Where(t => t.IsVisible).All(t =>
+                    t.Foreground is SolidColorBrush brush && Contrast(brush.Color, surface) >= 3)), "");
+            await Shot($"top-{theme}-{width}.png");
+        }
         await NavigateUiAsync(ShellSection.Materials);
         await Shot("02-empty-materials.png");
         await CreateReviewMaterialAsync();
@@ -203,13 +226,16 @@ internal sealed partial class SliceBenchRunner
 
         var menu = (Menu)window.FindName("TopMenuBar");
         window.UpdateLayout();
-        var windowBounds = new Rect(window.RenderSize);
-        var categories = menu.Items.OfType<MenuItem>().ToArray();
-        bool categoriesOpen = menu.IsVisible && !window.IsCompactMenuMode && categories.Length == 6;
+        var root = menu.Items.OfType<MenuItem>().Single();
+        var rootPeer = (IExpandCollapseProvider)new MenuItemAutomationPeer(root).GetPattern(PatternInterface.ExpandCollapse)!;
+        rootPeer.Expand();
+        await UntilAsync(() => root.IsSubmenuOpen);
+        var categories = root.Items.OfType<MenuItem>().ToArray();
+        bool categoriesOpen = menu.IsVisible && window.IsCompactMenuMode && categories.Length == 6;
         foreach (var category in categories)
         {
-            var bounds = category.TransformToAncestor(window).TransformBounds(new Rect(category.RenderSize));
-            categoriesOpen &= category.IsVisible && !bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0 && windowBounds.Contains(bounds);
+            var bounds = new Rect(category.RenderSize);
+            categoriesOpen &= category.IsVisible && !bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0;
             var expand = (IExpandCollapseProvider)new MenuItemAutomationPeer(category).GetPattern(PatternInterface.ExpandCollapse)!;
             expand.Expand();
             await UntilAsync(() => category.IsSubmenuOpen);
@@ -217,6 +243,7 @@ internal sealed partial class SliceBenchRunner
             expand.Collapse();
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         }
+        rootPeer.Collapse();
         string[] expectedCategories = ["Файл", "Правка", "Вид", "Настройки", "Инструменты", "Справка"];
         var allMenuItems = EnumerateMenuItems(menu).ToArray();
         bool russianTermsOk = allMenuItems.All(item =>
@@ -271,7 +298,7 @@ internal sealed partial class SliceBenchRunner
                 var narrowBounds = new Rect(window.RenderSize);
                 var compactRoot = menu.Items.OfType<MenuItem>()
                     .SingleOrDefault(item => Equals(AutomationProperties.GetAutomationId(item), "CompactMenuButton"));
-                bool rootVisible = shell.IsVeryNarrowWindow && shell.IsCompactMenu && window.IsCompactMenuMode &&
+                bool rootVisible = shell.IsVeryNarrowWindow && shell.HideSaveLabel && window.IsCompactMenuMode &&
                     menu.IsVisible && compactRoot is { IsVisible: true };
                 if (rootVisible)
                 {
@@ -291,7 +318,7 @@ internal sealed partial class SliceBenchRunner
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         }
         Check("В узком окне (680 и 460 DIP) команды верхнего меню доступны через UI Automation и восстанавливаются при расширении",
-            narrowMenuOk && !window.IsCompactMenuMode && menu.Items.OfType<MenuItem>().Count() == 6, "");
+            narrowMenuOk && window.IsCompactMenuMode && menu.Items.OfType<MenuItem>().Single().Items.Count == 6, "");
     }
 
     private async Task<MenuItem> ExpandTopMenuPathAsync(Menu topMenu, params string[] pathIds)

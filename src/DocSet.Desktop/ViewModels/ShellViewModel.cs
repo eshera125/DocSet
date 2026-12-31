@@ -60,7 +60,7 @@ public sealed class ShellViewModel : ObservableBase, IDisposable
     private bool _sidebarCollapsed;
     private bool _compactWindow;
     private bool _veryNarrowWindow;
-    private bool _compactMenu;
+    private bool _hideSaveLabel;
     private double _windowWidth;
     private bool _inspectorOpen;
     private bool _inspectorFullscreen;
@@ -422,14 +422,17 @@ public sealed class ShellViewModel : ObservableBase, IDisposable
 
     public bool IsVeryNarrowWindow => _veryNarrowWindow;
 
-    public bool IsCompactMenu => _compactMenu;
+    public double PickerWidth => Math.Clamp(_windowWidth - 360, 48, 260);
 
-    internal static bool ShouldUseCompactMenu(double width, double baseFontSize) =>
+    public bool HideSaveLabel => _hideSaveLabel;
+
+    internal static bool ShouldHideSaveLabel(double width, double baseFontSize) =>
         width > 0 && width < Math.Max(900.0, 860.0 + Math.Max(0.0, baseFontSize - 12.0) * 35.0);
 
     public void SetWindowWidth(double width)
     {
         _windowWidth = width;
+        OnPropertyChanged(nameof(PickerWidth));
         SetCompactWindow(width is > 0 and < 900);
         bool veryNarrow = width is > 0 and < 760;
         if (_veryNarrowWindow != veryNarrow)
@@ -437,22 +440,22 @@ public sealed class ShellViewModel : ObservableBase, IDisposable
             _veryNarrowWindow = veryNarrow;
             OnPropertyChanged(nameof(IsVeryNarrowWindow));
         }
-        UpdateCompactMenu();
+        UpdateHideSaveLabel();
     }
 
-    private void UpdateCompactMenu()
+    private void UpdateHideSaveLabel()
     {
-        bool compactMenu = ShouldUseCompactMenu(_windowWidth, UiSettings.Current.BaseFontSize);
-        if (_compactMenu != compactMenu)
+        bool hideSaveLabel = ShouldHideSaveLabel(_windowWidth, UiSettings.Current.BaseFontSize);
+        if (_hideSaveLabel != hideSaveLabel)
         {
-            _compactMenu = compactMenu;
-            OnPropertyChanged(nameof(IsCompactMenu));
+            _hideSaveLabel = hideSaveLabel;
+            OnPropertyChanged(nameof(HideSaveLabel));
         }
     }
 
     public void RefreshAppearanceSummary()
     {
-        UpdateCompactMenu();
+        UpdateHideSaveLabel();
         double width = UiSettings.Current.InspectorWidth;
         if (Math.Abs(_inspectorWidth - width) > 0.5)
         {

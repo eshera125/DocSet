@@ -488,7 +488,7 @@ internal sealed partial class AcceptanceCases
 
     private static void OpenAiMenu(Process process, AutomationElement main, string automationId)
     {
-        foreach (var id in new[] { "MenuCategorySettings", "MenuSettingsAi" })
+        foreach (var id in new[] { "CompactMenuButton", "MenuCategorySettings", "MenuSettingsAi" })
         {
             var item = InProcessById(process, id, ControlType.MenuItem);
             ((ExpandCollapsePattern)item.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
