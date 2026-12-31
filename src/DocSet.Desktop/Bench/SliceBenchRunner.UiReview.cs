@@ -75,10 +75,62 @@ internal sealed partial class SliceBenchRunner
                 double ratio = (Luminance(a) + 0.05) / (Luminance(b) + 0.05);
                 return Math.Max(ratio, 1 / ratio);
             }
-            Check($"Верхняя строка {theme} {width}", buttons.Length >= 10 && buttons.All(b =>
-                new Rect(bar.RenderSize).Contains(b.TransformToAncestor(bar).TransformBounds(new Rect(b.RenderSize))) &&
-                ExcelGridController.FindVisualChildren<TextBlock>(b).Where(t => t.IsVisible).All(t =>
-                    t.Foreground is SolidColorBrush brush && Contrast(brush.Color, surface) >= 3)), "");
+            static string ControlId(Control control) =>
+                AutomationProperties.GetAutomationId(control) is { Length: > 0 } id ? id : control.GetType().Name;
+            static string DescribeControl(Control control)
+            {
+                var glyphs = ExcelGridController.FindVisualChildren<TextBlock>(control)
+                    .Where(t => t.IsVisible && t.Text is [>= '\uE000' and <= '\uF8FF'])
+                    .Select(t => t.Text).ToArray();
+                string name = AutomationProperties.GetName(control);
+                return $"glyph={(glyphs.Length > 0 ? string.Join(",", glyphs) : "нет")}, " +
+                    $"name={(string.IsNullOrWhiteSpace(name) ? "нет" : name)}, " +
+                    $"tooltip={(control.ToolTip is null ? "нет" : "есть")}";
+            }
+            static Color BackgroundOf(DependencyObject element, Color fallback)
+            {
+                for (DependencyObject? current = element; current is not null;
+                     current = VisualTreeHelper.GetParent(current))
+                {
+                    Brush? background = current switch
+                    {
+                        Control control => control.Background,
+                        Border border => border.Background,
+                        Panel panel => panel.Background,
+                        _ => null,
+                    };
+                    if (background is SolidColorBrush brush && brush.Color.A > 0)
+                        return brush.Color;
+                }
+                return fallback;
+            }
+            var titleBarFailures = new List<string>();
+            foreach (var control in buttons)
+            {
+                string description = DescribeControl(control);
+                var bounds = control.TransformToAncestor(bar).TransformBounds(new Rect(control.RenderSize));
+                if (!new Rect(bar.RenderSize).Contains(bounds))
+                    titleBarFailures.Add($"[{ControlId(control)}] границы {bounds} вне {bar.RenderSize}; {description}");
+                foreach (var text in ExcelGridController.FindVisualChildren<TextBlock>(control).Where(t => t.IsVisible))
+                {
+                    var background = BackgroundOf(text, surface);
+                    double ratio = text.Foreground is SolidColorBrush brush ? Contrast(brush.Color, background) : 0;
+                    if (ratio < 3)
+                        titleBarFailures.Add($"[{ControlId(control)}] контраст {ratio:0.00} < 3 (фон {background}); {description}");
+                }
+            }
+            var toggle = ExcelGridController.FindVisualChildren<Control>(bar)
+                .FirstOrDefault(control => AutomationProperties.GetAutomationId(control) == "ToggleSidebarButton");
+            bool toggleVisible = shell.ShowSidebarToggle;
+            if (toggle is null || toggle.IsVisible != toggleVisible)
+                titleBarFailures.Add($"[ToggleSidebarButton] видимость {toggle?.IsVisible} != ShowSidebarToggle {toggleVisible}" +
+                    (toggle is null ? "; контрол не найден" : $"; {DescribeControl(toggle)}"));
+            int expectedTitleControls = 10 + (toggleVisible ? 1 : 0);
+            if (buttons.Length != expectedTitleControls)
+                titleBarFailures.Add($"видимых контролов {buttons.Length}, ожидается {expectedTitleControls} " +
+                    $"(тема {theme}, ширина {width}, окно {window.ActualWidth:0.#}, ids={string.Join(",", buttons.Select(ControlId))})");
+            Check($"Верхняя строка {theme} {width}", titleBarFailures.Count == 0,
+                titleBarFailures.Count == 0 ? $"контролов: {buttons.Length}" : string.Join("; ", titleBarFailures.Take(6)));
             var rail = (Border)window.FindName("NavigationRail");
             var links = ExcelGridController.FindVisualChildren<Button>(rail).Where(b => b.IsVisible).ToArray();
             Check($"Навигация {theme} {width}", rail.ActualWidth == (width < 900 ? 44 : 184) &&
@@ -423,8 +475,16 @@ internal sealed partial class SliceBenchRunner
             MarkUiReviewProgress($"inspector:{section}:1360:return-layout:after");
             var sectionColumn = (ColumnDefinition)(section == ShellSection.Acts
                 ? actsView.FindName("EditorColumn") : materialsView.FindName("InspectorColumn"));
-            Check($"Фактическая ширина инспектора {section} после переключения", IsSectionInspectorVisible() &&
-                Math.Abs(sectionColumn.ActualWidth - 510) < 2 && shell.InspectorWidth == 510, "");
+            bool sectionVisible = IsSectionInspectorVisible();
+            var materialsMainColumn = (ColumnDefinition)materialsView.FindName("MainAreaColumn");
+            var materialsHost = (Grid)materialsView.FindName("WorkspaceHostGrid");
+            Check($"Фактическая ширина инспектора {section} после переключения", sectionVisible &&
+                Math.Abs(sectionColumn.ActualWidth - 510) < 2 && shell.InspectorWidth == 510,
+                $"visible={sectionVisible}, actual={sectionColumn.ActualWidth:0.##}, width={sectionColumn.Width}, " +
+                $"min={sectionColumn.MinWidth:0.##}, shell={shell.InspectorWidth:0.##}, settings={UiSettings.Current.InspectorWidth:0.##}, " +
+                $"materialsWidth={materialsView.ActualWidth:0.##}, host={materialsHost.ActualWidth:0.##}, " +
+                $"main={materialsMainColumn.ActualWidth:0.##}/{materialsMainColumn.Width}, " +
+                $"splitter={materialsHost.ColumnDefinitions[1].ActualWidth:0.##}");
         }
 
         shell.InspectorWidth = 510;
@@ -587,19 +647,57 @@ internal sealed partial class SliceBenchRunner
                 var actions = ExcelGridController.FindVisualChildren<ButtonBase>(window)
                     .Where(b => b.IsVisible && (ActionLabels.GetGlyph(b) != null ||
                         b.Content is StackPanel stack && stack.Children.OfType<TextBlock>().Any(t => t.Name.EndsWith("ButtonLabel")))).ToArray();
-                Check($"Команды {section} {width} {mode}", actions.Length > 0 && actions.All(button =>
+                var actionFailures = new List<string>();
+                foreach (var button in actions)
                 {
                     var texts = ExcelGridController.FindVisualChildren<TextBlock>(button).ToArray();
-                    DependencyObject? scope = button;
-                    while (scope != null && scope.ReadLocalValue(ActionLabels.LabelsProperty) == DependencyProperty.UnsetValue)
-                        scope = VisualTreeHelper.GetParent(scope);
-                    if (scope is not FrameworkElement container) return false;
-                    bool show = ActionLabels.Show(mode, container.ActualWidth, settings.BaseFontSize);
-                    return button.ToolTip != null && !string.IsNullOrWhiteSpace(AutomationProperties.GetName(button)) &&
-                        texts.Any(t => t.IsVisible && t.Text is [>= '\uE000' and <= '\uF8FF']) &&
-                        texts.Any(t => (t.Name.EndsWith("ButtonLabel") || t.Text == button.Content?.ToString()) &&
-                            t.Visibility == (show ? Visibility.Visible : Visibility.Collapsed));
-                }), $"Кнопок с шаблоном: {actions.Length}");
+                    var scope = ActionLabels.FindScope(button);
+                    var effective = ActionLabels.GetEffectiveLabels(button);
+                    bool show = scope is not null && scope.ActualWidth > 0 &&
+                        ActionLabels.Show(mode, scope.ActualWidth, settings.BaseFontSize);
+                    var expected = show ? Visibility.Visible : Visibility.Collapsed;
+                    bool hasGlyph = texts.Any(t => t.IsVisible && t.Text is [>= '\uE000' and <= '\uF8FF']);
+                    bool hasName = !string.IsNullOrWhiteSpace(AutomationProperties.GetName(button));
+                    bool hasTooltip = button.ToolTip is not null;
+                    bool labelMatches = texts.Any(t => (t.Name.EndsWith("ButtonLabel", StringComparison.Ordinal) ||
+                            t.Text == button.Content?.ToString()) && t.Visibility == expected && t.Visibility == effective);
+                    bool scopeMatches = scope is not null && scope.ActualWidth > 0 && effective == expected;
+                    if (scopeMatches && labelMatches && hasGlyph && hasName && hasTooltip) continue;
+                    string id = AutomationProperties.GetAutomationId(button) is { Length: > 0 } automationId
+                        ? automationId
+                        : button.Name is { Length: > 0 } name ? name : button.GetType().Name;
+                    var bounds = scope is not null
+                        ? button.TransformToAncestor(scope).TransformBounds(new Rect(button.RenderSize))
+                        : new Rect(button.RenderSize);
+                    string scopeText = scope is null
+                        ? "нет"
+                        : $"{scope.GetType().Name}:{scope.ActualWidth:0.#}";
+                    var labelText = texts.FirstOrDefault(t => t.Name.EndsWith("ButtonLabel", StringComparison.Ordinal) ||
+                        t.Text == button.Content?.ToString());
+                    string labelVisibility = labelText?.Visibility.ToString() ?? "нет";
+                    DependencyObject? labelsOwner = null;
+                    for (DependencyObject? current = button; current is not null;
+                         current = current is Visual ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+                    {
+                        if (current.ReadLocalValue(ActionLabels.LabelsProperty) == DependencyProperty.UnsetValue) continue;
+                        labelsOwner = current;
+                        break;
+                    }
+                    string labelsOwnerText = labelsOwner switch
+                    {
+                        FrameworkElement element => $"{element.GetType().Name}:{element.ActualWidth:0.#}",
+                        null => "нет",
+                        _ => labelsOwner.GetType().Name,
+                    };
+                    actionFailures.Add($"{id}: scope={scopeText}, bounds={bounds}, " +
+                        $"labels={effective}/{expected}, labelVisibility={labelVisibility}, labelsOwner={labelsOwnerText}, " +
+                        $"glyph={hasGlyph}, name={hasName}, tooltip={hasTooltip}");
+                }
+                Check($"Команды {section} {width} {mode}", actions.Length > 0 && actionFailures.Count == 0,
+                    actionFailures.Count == 0
+                        ? $"Кнопок с шаблоном: {actions.Length}"
+                        : $"Провалено {actionFailures.Count} из {actions.Length} (режим {mode}, окно {width}, шрифт {settings.BaseFontSize:0.##}): " +
+                          string.Join("; ", actionFailures.Take(5)));
             }
         }
         finally
@@ -2222,7 +2320,14 @@ internal sealed partial class SliceBenchRunner
             rowTooltips.Any(t => t.Contains(panelTask.TimeLabel, StringComparison.Ordinal) &&
                 t.Contains(panelTask.ExecutionLabel, StringComparison.Ordinal)) &&
             rowTooltips.Any(t => t.Contains(modalTask.TimeLabel, StringComparison.Ordinal) &&
-                t.Contains(modalTask.ExecutionLabel, StringComparison.Ordinal)), "");
+                t.Contains(modalTask.ExecutionLabel, StringComparison.Ordinal)),
+            $"panelState={drawerTexts.Contains(panelTask.StateLabel)}, modalState={drawerTexts.Contains(modalTask.StateLabel)}, " +
+            $"title={drawerTexts.Contains(panelTask.Title)}, detail={drawerTexts.Contains(panelTask.Detail)}, " +
+            $"cancelCount={rowCancelButtons.Length}, cancelLabels={rowCancelButtons.All(b => Equals(b.Content, "Остановить"))}, " +
+            $"panelTimeVisible={drawerTexts.Contains(panelTask.TimeLabel)}, panelModeVisible={drawerTexts.Contains(panelTask.ExecutionLabel)}, " +
+            $"modalModeVisible={drawerTexts.Contains(modalTask.ExecutionLabel)}, tooltipCount={rowTooltips.Length}, " +
+            $"panelTooltip={rowTooltips.Any(t => t.Contains(panelTask.TimeLabel, StringComparison.Ordinal) && t.Contains(panelTask.ExecutionLabel, StringComparison.Ordinal))}, " +
+            $"modalTooltip={rowTooltips.Any(t => t.Contains(modalTask.TimeLabel, StringComparison.Ordinal) && t.Contains(modalTask.ExecutionLabel, StringComparison.Ordinal))}");
 
         Invoke(FindButton(statusBar, b => AutomationProperties.GetAutomationId(b) == "CancelBackgroundTasksButton"));
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);

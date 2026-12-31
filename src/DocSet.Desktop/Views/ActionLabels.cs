@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using DocSet.Desktop.ViewModels;
 
 namespace DocSet.Desktop.Views;
@@ -25,8 +26,30 @@ public static class ActionLabels
     public static bool GetScope(DependencyObject target) => (bool)target.GetValue(ScopeProperty);
     public static void SetScope(DependencyObject target, bool value) => target.SetValue(ScopeProperty, value);
 
+    private static readonly DependencyProperty TrackedProperty = DependencyProperty.RegisterAttached(
+        "Tracked", typeof(bool), typeof(ActionLabels), new PropertyMetadata(false));
+
+    /// <summary>Ближайшая панель действий с явным Scope.</summary>
+    public static FrameworkElement? FindScope(DependencyObject element)
+    {
+        for (DependencyObject? current = element; current is not null; current = ParentOf(current))
+        {
+            if (current is FrameworkElement panel && GetScope(panel))
+                return panel;
+        }
+        return null;
+    }
+
+    /// <summary>Фактическое унаследованное значение видимости подписей для элемента.</summary>
+    public static Visibility GetEffectiveLabels(DependencyObject element) => GetLabels(element);
+
+    private static DependencyObject? ParentOf(DependencyObject element) =>
+        element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+
     public static void Track(FrameworkElement panel)
     {
+        if ((bool)panel.GetValue(TrackedProperty)) return;
+        panel.SetValue(TrackedProperty, true);
         UiSettings? subscribedSettings = null;
         void Refresh(object? sender, EventArgs args)
         {
@@ -55,5 +78,6 @@ public static class ActionLabels
         };
         panel.Unloaded += Unsubscribe;
         panel.SizeChanged += Refresh;
+        panel.IsVisibleChanged += (_, _) => Refresh(panel, EventArgs.Empty);
     }
 }

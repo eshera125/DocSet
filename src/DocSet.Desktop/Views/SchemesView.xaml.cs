@@ -15,7 +15,6 @@ public partial class SchemesView : UserControl
     public SchemesView()
     {
         InitializeComponent();
-        DocSet.Desktop.Views.ActionLabels.Track(this);
         Table = new ExcelGridController(SchemesGrid);
         Table.OpenCell = (row, key) =>
         {

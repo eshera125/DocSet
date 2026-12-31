@@ -39,7 +39,6 @@ public partial class RecordGridView : UserControl
     public RecordGridView()
     {
         InitializeComponent();
-        DocSet.Desktop.Views.ActionLabels.Track(this);
         Table = new ExcelGridController(Grid);
         PreviewKeyDown += (_, e) =>
         {

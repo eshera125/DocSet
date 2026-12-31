@@ -297,7 +297,7 @@
                     </StackPanel>
                 </Border>
 
-                <StackPanel Margin="0,8,0,0">
+                <StackPanel Margin="0,8,0,0" views:ActionLabels.Scope="True">
                     <TextBlock Text="Добавить из РД объекта" Style="{StaticResource CaptionText}" FontWeight="SemiBold" />
                     <TextBox x:Name="FieldDesignSearch" Style="{StaticResource SearchBox}" Tag="Поиск по шифру, разделу, листам" Margin="0,4,0,0"
                              Text="{Binding DesignPicker.SearchText, UpdateSourceTrigger=PropertyChanged}" />
@@ -389,7 +389,7 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0" views:ActionLabels.Scope="True">
                                             <Button views:ActionLabels.Glyph="&#xE8A5;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Content="Все документы" Padding="6,2" MinHeight="22"
                                                     Command="{Binding DataContext.SelectAllDocumentsCommand, RelativeSource={RelativeSource AncestorType=views:ActEditorView}}" CommandParameter="{Binding}" />
                                             <Button views:ActionLabels.Glyph="&#xE73A;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Content="Снять все" Padding="6,2" MinHeight="22"
@@ -409,7 +409,7 @@
                     </StackPanel>
                 </Border>
 
-                <StackPanel Margin="0,8,0,0">
+                <StackPanel Margin="0,8,0,0" views:ActionLabels.Scope="True">
                     <DockPanel>
                         <CheckBox DockPanel.Dock="Right" Content="Только готовые" IsChecked="{Binding OnlyReadyMaterials}" VerticalAlignment="Center" />
                         <TextBlock Text="Добавить материал объекта" Style="{StaticResource CaptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -436,7 +436,7 @@
                                      BadgeText="{Binding Point4Badge}"
                                      Severity="{Binding Point4Severity, Converter={StaticResource AosrSectionSeverity}}"
                                      IsExpanded="False">
-            <StackPanel>
+            <StackPanel views:ActionLabels.Scope="True">
                 <TextBlock Style="{StaticResource SectionHint}"
                            Text="При выборе более 5 схем и протоколов формируется общий реестр приложений." />
 
@@ -610,7 +610,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <StackPanel Margin="0,8,0,0">
+                <StackPanel Margin="0,8,0,0" views:ActionLabels.Scope="True">
                     <DockPanel>
                         <CheckBox DockPanel.Dock="Right" Content="с наименованием" IsChecked="{Binding NormativeWithTitle}" VerticalAlignment="Center"
                                   ToolTip="Включать наименование вместе с обозначением" />
@@ -624,7 +624,7 @@
                              SelectionMode="Extended" MouseDoubleClick="OnNormativeDoubleClick" KeyDown="OnNormativeKeyDown" />
                     <Thumb Height="5" Background="{DynamicResource SubtleLineBrush}" Cursor="SizeNS" Tag="{Binding ElementName=NormativeList}"
                            DragDelta="OnPickerResize" ToolTip="Изменить высоту списка" Margin="0,0,0,4" />
-                    <WrapPanel>
+                    <WrapPanel views:ActionLabels.Scope="True">
                         <Button views:ActionLabels.Glyph="&#xE710;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Content="Добавить выбранные" Click="OnAddNormativeClick" Margin="0,1,4,1" />
                         <Button views:ActionLabels.Glyph="&#xE710;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Content="Добавить текст поиска как есть" Command="{Binding AddNormativeTextCommand}"
                                 Margin="0,1" ToolTip="Добавить ссылку на регламент, правовой акт или ППР свободным текстом" />
@@ -721,7 +721,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <WrapPanel Margin="0,6,0,0">
+                        <WrapPanel Margin="0,6,0,0" views:ActionLabels.Scope="True">
                             <Button views:ActionLabels.Glyph="&#xE72C;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Content="Обновить закреплённый состав…" HorizontalAlignment="Left" Margin="0,1,6,1"
                                     Command="{Binding DataContext.UpdateVersionsCommand, RelativeSource={RelativeSource AncestorType=views:ActsView}}" />
                             <Button views:ActionLabels.Glyph="&#xE8A5;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Content="Воспроизвести редакцию" HorizontalAlignment="Left" Margin="0,1"
@@ -742,7 +742,7 @@
                                      Severity="{Binding CheckSeverity, Converter={StaticResource AosrSectionSeverity}}"
                                      IsExpanded="False">
             <StackPanel>
-                <DockPanel Margin="0,0,0,4">
+                <DockPanel Margin="0,0,0,4" views:ActionLabels.Scope="True">
                     <Button views:ActionLabels.Glyph="&#xE73E;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Проверить ещё раз" Click="OnRecheckClick" />
                     <TextBlock Text="{Binding CheckSummary}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>

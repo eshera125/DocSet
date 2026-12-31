@@ -38,7 +38,7 @@
         </Grid.RowDefinitions>
 
         <!-- ===== Заголовок раздела и переключатель 3 рабочих режимов ===== -->
-        <Grid Grid.Row="0" Margin="0,0,0,6">
+        <Grid Grid.Row="0" Margin="0,0,0,6" views:ActionLabels.Scope="True">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -241,7 +241,7 @@
                         </Grid.RowDefinitions>
                         <Border Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}"
                                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,1,1,0"
-                                CornerRadius="4,4,0,0" Padding="8,5">
+                                CornerRadius="4,4,0,0" Padding="8,5" views:ActionLabels.Scope="True">
                             <DockPanel>
                                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                                     <Button views:ActionLabels.Glyph="&#xE710;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource PrimaryButton}" Content="Добавить документ…"
@@ -494,7 +494,7 @@
                         </Grid.RowDefinitions>
                         <Border Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}"
                                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,1,1,0"
-                                CornerRadius="4,4,0,0" Padding="8,5">
+                                CornerRadius="4,4,0,0" Padding="8,5" views:ActionLabels.Scope="True">
                             <DockPanel>
                                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                                     <Button views:ActionLabels.Glyph="&#xE710;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource PrimaryButton}" Content="Добавить документ…"
@@ -533,6 +533,7 @@
 
                 <!-- Выдвижная панель «Добавить материал…» (из общей библиотеки / новая карточка) -->
                 <Border x:Name="LibraryPicker" Grid.Column="1" Width="320" Margin="10,0,0,0"
+                        views:ActionLabels.Scope="True"
                         Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
                         BorderThickness="1" CornerRadius="4" Padding="10"
                         Visibility="{Binding IsChecked, ElementName=LibraryPanelToggle, Converter={StaticResource BoolToVisibility}}">
@@ -640,7 +641,7 @@
                 Visibility="{Binding IsAttachmentReportVisible, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
                 <DockPanel>
-                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" views:ActionLabels.Scope="True">
                         <Button Style="{StaticResource ToolbarButton}"
                                 views:ActionLabels.Glyph="&#xE8A1;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding AttachmentReportToggleLabel}" ToolTip="{Binding AttachmentReportToggleLabel}" Content="{Binding AttachmentReportToggleLabel}"
                                 Command="{Binding ToggleAttachmentReportDetailsCommand}"
@@ -700,7 +701,7 @@
         </Border>
 
         <!-- ===== Нижняя строка сообщений, прогресса и возобновления пакетного распознавания ===== -->
-        <DockPanel Grid.Row="3" Margin="2,4,0,0">
+        <DockPanel Grid.Row="3" Margin="2,4,0,0" views:ActionLabels.Scope="True">
             <Button views:ActionLabels.Glyph="&#xE8FE;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Click="OnResumeRecognition"
                     IsEnabled="{Binding CanAttachMaterialFile}" Content="Возобновить распознавание"
                     AutomationProperties.AutomationId="MaterialAttachmentResumeButton"

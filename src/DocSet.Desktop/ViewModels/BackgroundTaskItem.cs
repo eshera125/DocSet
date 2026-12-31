@@ -49,7 +49,10 @@ public sealed class BackgroundTaskItem : ObservableBase
         private set
         {
             if (SetField(ref _finishedAt, value))
+            {
                 OnPropertyChanged(nameof(TimeLabel));
+                OnPropertyChanged(nameof(TooltipLabel));
+            }
         }
     }
 
@@ -86,6 +89,7 @@ public sealed class BackgroundTaskItem : ObservableBase
     public bool CanCancel => IsRunning && _cancel is not null;
 
     public string TimeLabel => (FinishedAt ?? StartedAt).ToLocalTime().ToString("HH:mm:ss");
+    public string TooltipLabel => $"{TimeLabel} · {ExecutionLabel}";
 
     public string StateLabel => State switch
     {

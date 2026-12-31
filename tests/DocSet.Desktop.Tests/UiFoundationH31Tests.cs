@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using DocSet.Application.Acts;
 using DocSet.Desktop.Controls;
 using DocSet.Desktop.Mvvm;
@@ -162,9 +163,114 @@ public sealed class UiFoundationH31Tests
     [InlineData(ToolbarLabelMode.IconAndLabel, 680, 12, true)]
     [InlineData(ToolbarLabelMode.IconAndLabel, 679, 12, false)]
     [InlineData(ToolbarLabelMode.IconAndLabel, 680, 16, false)]
+    [InlineData(ToolbarLabelMode.IconAndLabel, 906, 16, false)]
+    [InlineData(ToolbarLabelMode.IconAndLabel, 907, 16, true)]
+    [InlineData(ToolbarLabelMode.IconAndLabel, 460, 12, false)]
     [InlineData(ToolbarLabelMode.IconAndLabel, 640, 11, true)]
     public void Toolbar_labels_follow_panel_width_and_font(ToolbarLabelMode mode, double width, double font, bool expected) =>
         Assert.Equal(expected, ActionLabels.Show(mode, width, font));
+
+    [Fact]
+    public void Action_label_scope_resolves_nearest_panel_and_effective_visibility() => DesktopHarness.Sta(() =>
+    {
+        var previousSettings = UiSettings.Current;
+        try
+        {
+            using var harness = new DesktopHarness();
+            var settings = UiSettings.Current;
+            static void Layout(FrameworkElement host, double width)
+            {
+                host.Measure(new Size(width, 100));
+                host.Arrange(new Rect(0, 0, width, 100));
+                host.UpdateLayout();
+            }
+            var root = new Border();
+            var inner = new StackPanel { Width = 500 };
+            var button = new Button();
+            inner.Children.Add(button);
+            root.Child = inner;
+            var host = new Grid { Width = 1000 };
+            host.Children.Add(root);
+            Layout(host, 1000);
+            ActionLabels.Track(root);
+            ActionLabels.SetScope(inner, true);
+            root.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            inner.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            Layout(host, 1000);
+
+            Assert.Same(inner, ActionLabels.FindScope(button));
+            var outerChild = new Border();
+            var outerTracked = new Border { Child = outerChild };
+            ActionLabels.Track(outerTracked);
+            Assert.Null(ActionLabels.FindScope(outerChild));
+            ActionLabels.SetScope(outerTracked, true);
+            Assert.Same(outerTracked, ActionLabels.FindScope(outerChild));
+            settings.ToolbarLabelMode = ToolbarLabelMode.IconAndLabel;
+            settings.BaseFontSize = UiSettings.DefaultBaseFontSize;
+            Layout(host, 1000);
+            Assert.Equal(Visibility.Collapsed, ActionLabels.GetEffectiveLabels(button));
+
+            inner.Width = 700;
+            Layout(host, 1000);
+            Assert.Equal(Visibility.Visible, ActionLabels.GetEffectiveLabels(button));
+
+            settings.ToolbarLabelMode = ToolbarLabelMode.IconOnly;
+            Layout(host, 1000);
+            Assert.Equal(Visibility.Collapsed, ActionLabels.GetEffectiveLabels(button));
+
+            settings.ToolbarLabelMode = ToolbarLabelMode.IconAndLabel;
+            settings.BaseFontSize = 16;
+            Layout(host, 1000);
+            Assert.Equal(Visibility.Collapsed, ActionLabels.GetEffectiveLabels(button));
+            inner.Width = 910;
+            Layout(host, 1000);
+            Assert.Equal(Visibility.Visible, ActionLabels.GetEffectiveLabels(button));
+
+            inner.Visibility = Visibility.Collapsed;
+            Layout(host, 1000);
+            inner.Width = 500;
+            Layout(host, 1000);
+            inner.Visibility = Visibility.Visible;
+            Layout(host, 1000);
+            Assert.Equal(Visibility.Collapsed, ActionLabels.GetEffectiveLabels(button));
+            inner.Width = 910;
+            Layout(host, 1000);
+            Assert.Equal(Visibility.Visible, ActionLabels.GetEffectiveLabels(button));
+
+            var rootWithoutPanel = new Border();
+            rootWithoutPanel.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            Assert.Null(ActionLabels.FindScope(rootWithoutPanel));
+            Assert.Equal(DependencyProperty.UnsetValue, rootWithoutPanel.ReadLocalValue(ActionLabels.LabelsProperty));
+            Assert.Null(ActionLabels.FindScope(new Button()));
+        }
+        finally
+        {
+            UiSettings.Current = previousSettings;
+        }
+    });
+
+    [Fact]
+    public void Action_labels_are_owned_by_scoped_panels_only()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..");
+        foreach (string relative in new[]
+        {
+            "src/DocSet.Desktop/Views/ObjectCardView.xaml.cs",
+            "src/DocSet.Desktop/Views/ActsView.xaml.cs",
+            "src/DocSet.Desktop/Views/MaterialsView.xaml.cs",
+            "src/DocSet.Desktop/Views/RecordGridView.xaml.cs",
+            "src/DocSet.Desktop/Views/ActEditorView.xaml.cs",
+            "src/DocSet.Desktop/Views/MaterialInspectorView.xaml.cs",
+            "src/DocSet.Desktop/Views/SchemesView.xaml.cs",
+            "src/DocSet.Desktop/Views/SectionView.xaml.cs",
+            "src/DocSet.Desktop/Views/PeopleView.xaml.cs",
+            "src/DocSet.Desktop/Controls/InlineFindReplaceBar.xaml.cs",
+        })
+        {
+            string source = File.ReadAllText(Path.Combine(root, relative));
+            Assert.DoesNotContain("ActionLabels.Track(this)", source, StringComparison.Ordinal);
+        }
+    }
 
     [Fact]
     public void Action_labels_unsubscribe_on_unload_and_dispatcher_shutdown()
@@ -423,6 +529,13 @@ public sealed class UiFoundationH31Tests
         Assert.False(shell.IsVeryNarrowWindow);
         Assert.True(shell.HideSaveLabel);
 
+        shell.SetWindowWidth(460);
+        Assert.True(shell.IsSidebarCompact);
+        Assert.False(shell.ShowSidebarToggle);
+        Assert.True(shell.IsVeryNarrowWindow);
+        Assert.True(shell.HideSaveLabel);
+        Assert.Equal(100.0, shell.PickerWidth);
+
         shell.SetWindowWidth(520);
         Assert.True(shell.IsVeryNarrowWindow);
         Assert.True(shell.HideSaveLabel);
@@ -443,6 +556,99 @@ public sealed class UiFoundationH31Tests
         Assert.False(shell.IsVeryNarrowWindow);
         Assert.False(shell.HideSaveLabel);
         Assert.True(shell.ShowSidebarToggle);
+    });
+
+    [Fact]
+    public void Background_task_row_binds_string_tooltip_and_refreshes_when_finished() => DesktopHarness.Sta(() =>
+    {
+        EnsureWpfResources();
+        var previousConfirmDelete = SectionViewModel.ConfirmDelete;
+        using var harness = new DesktopHarness();
+        var task = harness.Shell.StartBackgroundTask("Тест", "Название", "Подробность", () => { }, isModal: true);
+        harness.Shell.IsBackgroundTasksOpen = true;
+        var window = new MainWindow { DataContext = harness.Shell, Width = 1360, Height = 800 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var list = ExcelGridController.FindVisualChildren<ItemsControl>(window)
+                .Single(c => AutomationProperties.GetAutomationId(c) == "BackgroundTasksList");
+            var row = ExcelGridController.FindVisualChildren<Border>(list)
+                .Single(b => ReferenceEquals(b.DataContext, task) && b.ToolTip is string);
+            Assert.Equal($"{task.TimeLabel} · {task.ExecutionLabel}", Assert.IsType<string>(row.ToolTip));
+            var texts = ExcelGridController.FindVisualChildren<TextBlock>(row).Where(t => t.IsVisible).Select(t => t.Text).ToArray();
+            Assert.Contains(task.Title, texts);
+            Assert.Contains(task.Detail, texts);
+            Assert.Contains(task.StateLabel, texts);
+            Assert.DoesNotContain(task.TimeLabel, texts);
+            Assert.DoesNotContain(task.ExecutionLabel, texts);
+            Assert.Contains(ExcelGridController.FindVisualChildren<Button>(row),
+                b => b.IsVisible && Equals(b.Content, "Остановить") && ReferenceEquals(b.Command, task.CancelCommand));
+            bool notified = false;
+            task.PropertyChanged += (_, e) => notified |= e.PropertyName == nameof(BackgroundTaskItem.TooltipLabel);
+            string startedTooltip = Assert.IsType<string>(row.ToolTip);
+            Thread.Sleep(1100);
+            harness.Shell.FinishBackgroundTask(task, BackgroundTaskState.Completed, "Готово");
+            window.UpdateLayout();
+            Assert.True(notified);
+            Assert.NotEqual(task.StartedAt.ToLocalTime().ToString("HH:mm:ss"), task.TimeLabel);
+            Assert.NotEqual(startedTooltip, Assert.IsType<string>(row.ToolTip));
+            Assert.Equal($"{task.TimeLabel} · {task.ExecutionLabel}", Assert.IsType<string>(row.ToolTip));
+        }
+        finally
+        {
+            window.DataContext = null;
+            window.Close();
+            SectionViewModel.ConfirmDelete = previousConfirmDelete;
+        }
+    });
+
+    [Fact]
+    public void Title_bar_controls_fit_and_sidebar_toggle_is_hidden_at_460() => DesktopHarness.Sta(() =>
+    {
+        EnsureWpfResources();
+        var previousConfirmDelete = SectionViewModel.ConfirmDelete;
+        using var harness = new DesktopHarness();
+        harness.Shell.CreateObject("Объект верхней строки", "Адрес");
+        harness.Shell.SetWindowWidth(460);
+        var window = new MainWindow { DataContext = harness.Shell, Width = 460, Height = 700 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var bar = (Border)window.FindName("TitleBar");
+            var toggle = ExcelGridController.FindVisualChildren<Control>(bar)
+                .Single(control => AutomationProperties.GetAutomationId(control) == "ToggleSidebarButton");
+            Assert.False(harness.Shell.ShowSidebarToggle);
+            Assert.False(toggle.IsVisible);
+
+            var controls = ExcelGridController.FindVisualChildren<Control>(bar)
+                .Where(control => control.IsVisible && control is ButtonBase or MenuItem).ToArray();
+            Assert.Equal(10, controls.Length);
+            Assert.All(controls, control =>
+            {
+                var bounds = control.TransformToAncestor(bar).TransformBounds(new Rect(control.RenderSize));
+                Assert.True(bounds.Width > 0 && bounds.Height > 0 &&
+                    new Rect(bar.RenderSize).Contains(bounds),
+                    $"{AutomationProperties.GetAutomationId(control) ?? control.GetType().Name}: {bounds} вне {bar.RenderSize}");
+            });
+            var globalSearch = controls.Single(control =>
+                AutomationProperties.GetAutomationId(control) == "GlobalSearchTrigger");
+            Assert.IsType<SolidColorBrush>(globalSearch.Background);
+
+            harness.Shell.SetWindowWidth(1280);
+            window.UpdateLayout();
+            Assert.True(harness.Shell.ShowSidebarToggle);
+            Assert.True(toggle.IsVisible);
+            Assert.Equal(11, ExcelGridController.FindVisualChildren<Control>(bar)
+                .Count(control => control.IsVisible && control is ButtonBase or MenuItem));
+        }
+        finally
+        {
+            window.DataContext = null;
+            window.Close();
+            SectionViewModel.ConfirmDelete = previousConfirmDelete;
+        }
     });
 
     [Fact]

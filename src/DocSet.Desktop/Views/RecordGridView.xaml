@@ -26,7 +26,7 @@
 
         <controls:CompactToolbar Grid.Row="0" OverflowToolTip="Дополнительные действия с таблицей">
             <controls:CompactToolbar.PrimaryContent>
-                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" views:ActionLabels.Scope="True">
                     <WrapPanel.InputBindings>
                         <KeyBinding Modifiers="Control" Key="Z" Command="{Binding UndoCommand}" />
                         <KeyBinding Modifiers="Control" Key="Y" Command="{Binding RedoCommand}" />

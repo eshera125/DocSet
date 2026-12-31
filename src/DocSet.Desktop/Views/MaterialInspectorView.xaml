@@ -79,7 +79,7 @@
             <!-- Липкая полоса быстрого перехода по 6 секциям + Раскрыть/Свернуть -->
             <Border Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}"
                     BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,0,0,1"
-                    Padding="8,5">
+                    Padding="8,5" views:ActionLabels.Scope="True">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,4">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -215,7 +215,7 @@
                                                  IsExpanded="{Binding IsDocumentsExpanded, Mode=TwoWay}"
                                                  Margin="0,0,0,6">
                         <StackPanel>
-                            <WrapPanel Margin="0,0,0,6">
+                            <WrapPanel Margin="0,0,0,6" views:ActionLabels.Scope="True">
                                 <Button views:ActionLabels.Glyph="&#xE710;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource PrimaryButton}" Content="+ Документ…"
                                         Click="OnAddDocument" Margin="0,1,4,1"
                                         ToolTip="Добавить документ о качестве к выбранному материалу"
@@ -354,7 +354,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <WrapPanel>
+                            <WrapPanel views:ActionLabels.Scope="True">
                                 <Button views:ActionLabels.Glyph="&#xE72C;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource PrimaryButton}" Content="Обновить снимок…"
                                         Click="OnUpdateSnapshot" Margin="0,1,4,1"
                                         Visibility="{Binding Origin.CanUpdateSnapshot, Converter={StaticResource BoolToVisibility}}" />
@@ -378,7 +378,7 @@
                                                  IsExpanded="{Binding IsRecognitionExpanded, Mode=TwoWay}"
                                                  Margin="0,0,0,6">
                         <StackPanel>
-                            <WrapPanel Margin="0,0,0,6">
+                            <WrapPanel Margin="0,0,0,6" views:ActionLabels.Scope="True">
                                 <Button views:ActionLabels.Glyph="&#xE8FE;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource SegmentButton}" Content="Запустить распознавание…"
                                         Click="OnRecognizeDocument" Margin="0,1,4,1"
                                         AutomationProperties.AutomationId="InspectorRecognizeButton" />

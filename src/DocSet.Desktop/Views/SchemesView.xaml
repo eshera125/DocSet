@@ -49,7 +49,7 @@
         <StackPanel Grid.Row="1">
         <controls:CompactToolbar OverflowToolTip="Дополнительные действия со схемами">
             <controls:CompactToolbar.PrimaryContent>
-            <WrapPanel Orientation="Horizontal">
+            <WrapPanel Orientation="Horizontal" views:ActionLabels.Scope="True">
                 <WrapPanel.InputBindings>
                     <KeyBinding Modifiers="Control" Key="Z" Command="{Binding UndoCommand}" />
                     <KeyBinding Modifiers="Control" Key="Y" Command="{Binding RedoCommand}" />

@@ -100,7 +100,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===== Заголовок раздела ===== -->
-        <Grid Grid.ColumnSpan="3" Margin="0,0,0,6">
+        <Grid Grid.ColumnSpan="3" Margin="0,0,0,6" views:ActionLabels.Scope="True">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -135,7 +135,7 @@
         <controls:CompactToolbar x:Name="TableTools" Grid.Row="1" Grid.Column="0"
                                  OverflowToolTip="Дополнительные действия с таблицей актов">
             <controls:CompactToolbar.PrimaryContent>
-                <WrapPanel VerticalAlignment="Center">
+                <WrapPanel views:ActionLabels.Scope="True" VerticalAlignment="Center">
                     <Button views:ActionLabels.Glyph="&#xE710;" ContentTemplate="{StaticResource ActionContent}" Style="{StaticResource ToolbarButton}" Command="{Binding AddRowCommand}" Content="+ Акт"
                             FontWeight="SemiBold"
                             ToolTip="Добавить акт (Ctrl+Enter)" AutomationProperties.Name="Добавить акт" />
@@ -232,7 +232,7 @@
                                      SelectionLabel="Отмечено"
                                      ClearSelectionCommand="{Binding ClearMarkedCommand}"
                                      ClearSelectionText="Снять отметки">
-                <WrapPanel VerticalAlignment="Center">
+                <WrapPanel views:ActionLabels.Scope="True" VerticalAlignment="Center">
                     <Button views:ActionLabels.Glyph="&#xE74E;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource PrimaryButton}" Content="Пакетный выпуск отмеченных…"
                             Click="OnBatchReleaseMarked" Margin="0,1,4,1"
                             AutomationProperties.AutomationId="BatchReleaseMarkedButton" />
@@ -473,12 +473,12 @@
                 </StackPanel>
             </controls:ContextInspectorPane.StatusContent>
             <controls:ContextInspectorPane.HeaderActions>
-                <StackPanel>
+                <StackPanel views:ActionLabels.Scope="True">
                     <TextBlock Text="{Binding ActEditor.RegistryWarning}" Foreground="{DynamicResource WarningBrush}"
                                FontSize="{DynamicResource FontSizeSmall}" TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding ActEditor.RegistryWarning}" Margin="0,0,0,4"
                                Visibility="{Binding ActEditor.RegistryWarning, Converter={StaticResource NotNull}, ConverterParameter=Visibility}" />
-                    <WrapPanel>
+                    <WrapPanel views:ActionLabels.Scope="True">
                         <Button views:ActionLabels.Glyph="&#xE74E;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource PrimaryButton}" Command="{Binding GenerateCommand}" Content="Окончательный выпуск"
                                 AutomationProperties.AutomationId="ReleaseFinalButton" Margin="0,1,4,1"
                                 ToolTip="Окончательный выпуск комплекта акта с проверкой готовности (F9). Изменения сначала сохраняются" />
@@ -487,7 +487,7 @@
                                 ToolTip="Сформировать черновой документ из текущего рабочего состояния без официального выпуска" />
                         <Button views:ActionLabels.Glyph="&#xE8A5;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Command="{Binding OpenGeneratedCommand}" Content="Открыть DOCX" Margin="0,1,4,1" />
                     </WrapPanel>
-                    <DockPanel Margin="0,3,0,0" LastChildFill="True">
+                    <DockPanel Margin="0,3,0,0" LastChildFill="True" views:ActionLabels.Scope="True">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="JumpNextMissingButton" Style="{StaticResource SegmentButton}"
                                     views:ActionLabels.Glyph="&#xE7BA;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding ActEditor.MissingButtonText}" Content="{Binding ActEditor.MissingButtonText}"

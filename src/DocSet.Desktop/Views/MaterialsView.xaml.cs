@@ -32,11 +32,16 @@ public partial class MaterialsView : UserControl
     public MaterialsView()
     {
         InitializeComponent();
-        DocSet.Desktop.Views.ActionLabels.Track(this);
         _showInspector = !UiSettings.Current.InspectorCollapsed;
         MaterialInspectorPane.CloseCommand = new RelayCommand(() => OnInspectorClose(this, EventArgs.Empty));
         MaterialInspectorPane.ToggleFullscreenCommand = new RelayCommand(() => OnInspectorFullscreenToggle(this, EventArgs.Empty));
         SizeChanged += (_, _) => UpdateWorkspaceLayout();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+                    new Action(() => { if (IsVisible) UpdateWorkspaceLayout(); }));
+        };
         PreviewKeyDown += OnMaterialsKeys;
         DataContextChanged += (_, e) =>
         {
@@ -221,7 +226,8 @@ public partial class MaterialsView : UserControl
             MainAreaColumn.Width = new GridLength(1, GridUnitType.Star);
             TablesAndPickerGrid.Visibility = Visibility.Visible;
             InspectorColumn.MinWidth = UiSettings.MinInspectorWidth;
-            if (Math.Abs(_appliedInspectorWidth - target) > 0.5 || InspectorColumn.Width.Value < UiSettings.MinInspectorWidth)
+            if (Math.Abs(_appliedInspectorWidth - target) > 0.5 || !InspectorColumn.Width.IsAbsolute ||
+                Math.Abs(InspectorColumn.Width.Value - target) > 0.5)
             {
                 InspectorColumn.Width = new GridLength(target);
                 _appliedInspectorWidth = target;

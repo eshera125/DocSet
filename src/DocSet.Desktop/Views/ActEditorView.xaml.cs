@@ -23,7 +23,6 @@ public partial class ActEditorView : UserControl
     public ActEditorView()
     {
         InitializeComponent();
-        DocSet.Desktop.Views.ActionLabels.Track(this);
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is ActEditorModel oldModel)

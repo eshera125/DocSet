@@ -509,13 +509,8 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource SubtleLineBrush}"
-                                    BorderThickness="1" CornerRadius="{StaticResource ControlRadius}" Padding="8,4" Margin="0,0,0,4">
-                                <Border.ToolTip>
-                                    <MultiBinding StringFormat="{}{0} · {1}">
-                                        <Binding Path="TimeLabel" />
-                                        <Binding Path="ExecutionLabel" />
-                                    </MultiBinding>
-                                </Border.ToolTip>
+                                    BorderThickness="1" CornerRadius="{StaticResource ControlRadius}" Padding="8,4" Margin="0,0,0,4"
+                                    ToolTip="{Binding TooltipLabel}">
                                 <DockPanel LastChildFill="True">
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                                         <Button Style="{StaticResource DangerButton}" Content="Остановить" Padding="6,1" MinHeight="20"

@@ -187,7 +187,7 @@
                         <TextBlock TextWrapping="Wrap" Margin="0,2,0,0"><Run Text="Общая библиотека DocSet (материалы, НТД, люди, организации, общие файлы): " Foreground="{DynamicResource MutedTextBrush}" /><Run Text="{Binding LibraryFolder, Mode=OneWay}" /></TextBlock>
                         <TextBlock TextWrapping="Wrap" Margin="0,2,0,0"><Run Text="Шаблоны объекта: " Foreground="{DynamicResource MutedTextBrush}" /><Run Text="{Binding TemplatesFolder, Mode=OneWay}" /></TextBlock>
                         <TextBlock Text="{Binding TemplateReport}" TextWrapping="Wrap" Margin="0,8,0,4" />
-                        <WrapPanel>
+                        <WrapPanel views:ActionLabels.Scope="True">
                             <Button views:ActionLabels.Glyph="&#xE73E;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Content="Проверить шаблоны" Command="{Binding CheckTemplatesCommand}" />
                             <Button views:ActionLabels.Glyph="&#xE72C;" ContentTemplate="{StaticResource ActionContent}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Style="{StaticResource ToolbarButton}" Content="Восстановить шаблоны" Command="{Binding RestoreTemplatesCommand}" Margin="6,0,0,0"
                                     ToolTip="Заменить шаблоны объекта версиями из поставки DocSet" />

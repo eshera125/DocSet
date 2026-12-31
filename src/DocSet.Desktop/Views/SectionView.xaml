@@ -16,7 +16,7 @@
                    Visibility="{Binding Message, Converter={StaticResource NonEmptyToVisibility}}" TextWrapping="Wrap" />
         <views:RecordGridView DataContext="{Binding Grid}">
             <views:RecordGridView.ToolbarContent>
-                <WrapPanel
+                <WrapPanel views:ActionLabels.Scope="True"
                             Visibility="{Binding DataContext.HasFiles, RelativeSource={RelativeSource AncestorType=views:SectionView}, Converter={StaticResource BoolToVisibility}}">
                     <views:FileActionsButton ContextMenu="{StaticResource DocumentFileMenu}"
                             DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=views:SectionView}}" />

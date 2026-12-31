@@ -14,7 +14,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition x:Name="AssignmentsRow" Height="3*" MinHeight="190" />
         </Grid.RowDefinitions>
-        <WrapPanel Margin="0,0,0,6">
+        <WrapPanel Margin="0,0,0,6" views:ActionLabels.Scope="True">
             <TextBlock Style="{StaticResource TitleText}" Text="Люди и подписанты" Margin="0,0,10,0" />
             <ToggleButton views:ActionLabels.Glyph="&#xE716;" ContentTemplate="{StaticResource ActionContent}" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" x:Name="ShowAssignments" Content="Назначения" Visibility="Collapsed" Style="{StaticResource CompactToggleButton}"
                           AutomationProperties.AutomationId="TogglePeopleAssignments"

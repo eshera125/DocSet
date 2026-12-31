@@ -11,7 +11,6 @@ public partial class InlineFindReplaceBar : UserControl
     public InlineFindReplaceBar()
     {
         InitializeComponent();
-        DocSet.Desktop.Views.ActionLabels.Track(this);
     }
 
     public event EventHandler? ClosedByEscape;

@@ -9,7 +9,7 @@
             BorderThickness="1,1,1,0"
             Padding="7,4">
         <StackPanel>
-            <WrapPanel VerticalAlignment="Center">
+            <WrapPanel VerticalAlignment="Center" views:ActionLabels.Scope="True">
                 <TextBox x:Name="GridFindText" Style="{StaticResource SearchBox}" Width="190" Tag="Найти в таблице"
                          Margin="0,1,4,1"
                          AutomationProperties.AutomationId="GridFindText"
@@ -37,7 +37,7 @@
                         Margin="0,1" ToolTip="Закрыть поиск (Esc)"
                         AutomationProperties.AutomationId="CloseFindBarButton" />
             </WrapPanel>
-            <WrapPanel Margin="0,4,0,0" VerticalAlignment="Center"
+            <WrapPanel Margin="0,4,0,0" VerticalAlignment="Center" views:ActionLabels.Scope="True"
                        Visibility="{Binding IsReplaceExpanded, Converter={StaticResource BoolToVisibility}}">
                 <TextBox x:Name="GridReplaceText" Style="{StaticResource FieldBox}" Width="190" Margin="0,1,4,1"
                          AutomationProperties.AutomationId="GridReplaceText"

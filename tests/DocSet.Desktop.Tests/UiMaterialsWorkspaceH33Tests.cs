@@ -24,6 +24,90 @@ namespace DocSet.Desktop.Tests;
 public sealed class UiMaterialsWorkspaceH33Tests(ITestOutputHelper output)
 {
     [Fact]
+    public void Inspector_restores_actual_width_after_hidden_section_and_fullscreen()
+    {
+        RunSta(() =>
+        {
+            var app = System.Windows.Application.Current ?? new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            if (app.Resources.MergedDictionaries.Count == 0)
+            {
+                foreach (string file in new[] { "Colors.xaml", "Typography.xaml", "Controls.xaml", "DataGrid.xaml" })
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                    {
+                        Source = new Uri($"/DocSet.Desktop;component/Resources/{file}", UriKind.Relative),
+                    });
+            }
+            var previousSettings = UiSettings.Current;
+            var previousConfirmDelete = SectionViewModel.ConfirmDelete;
+            using var harness = new DesktopHarness();
+            UiSettings.Current.InspectorWidth = 430;
+            UiSettings.Current.InspectorCollapsed = false;
+            harness.Shell.InspectorWidth = 430;
+            harness.Shell.CreateObject("Тестовый объект", "Адрес");
+            harness.Shell.Section = ShellSection.Materials;
+            var window = new MainWindow { DataContext = harness.Shell, Width = 1600, Height = 800, ShowInTaskbar = false };
+            var view = window.MaterialsView;
+            var column = (ColumnDefinition)view.FindName("InspectorColumn");
+            var main = (ColumnDefinition)view.FindName("MainAreaColumn");
+            var tables = (Grid)view.FindName("TablesAndPickerGrid");
+            var pane = (DocSet.Desktop.Controls.ContextInspectorPane)view.FindName("MaterialInspectorPane");
+            void Layout()
+            {
+                window.UpdateLayout();
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+                    new Action(() => frame.Continue = false));
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                window.UpdateLayout();
+            }
+            void AssertSplit(double width)
+            {
+                Assert.True(column.Width.IsAbsolute);
+                Assert.Equal(width, column.Width.Value, 1);
+                Assert.InRange(column.ActualWidth, width - 1.99, width + 1.99);
+                Assert.True(main.ActualWidth > 0);
+                Assert.Equal(Visibility.Visible, tables.Visibility);
+            }
+            try
+            {
+                window.Show();
+                Layout();
+                Assert.True(view.IsVisible);
+                AssertSplit(430);
+                harness.Shell.Section = ShellSection.Object;
+                Layout();
+                Assert.False(view.IsVisible);
+                harness.Shell.InspectorWidth = 510;
+                Assert.Equal(510, UiSettings.Current.InspectorWidth);
+                harness.Shell.Section = ShellSection.Materials;
+                Layout();
+                Assert.True(view.IsVisible);
+                AssertSplit(510);
+                pane.ToggleFullscreenCommand!.Execute(null);
+                Layout();
+                Assert.Equal(Visibility.Collapsed, tables.Visibility);
+                Assert.True(column.Width.IsStar);
+                pane.ToggleFullscreenCommand!.Execute(null);
+                Layout();
+                AssertSplit(510);
+                view.ToggleInspector();
+                Layout();
+                Assert.Equal(0, column.ActualWidth);
+                view.ToggleInspector();
+                Layout();
+                AssertSplit(510);
+            }
+            finally
+            {
+                window.DataContext = null;
+                window.Close();
+                SectionViewModel.ConfirmDelete = previousConfirmDelete;
+                UiSettings.Current = previousSettings;
+            }
+        });
+    }
+
+    [Fact]
     public void Materials_full_inspector_excludes_tables_and_restores_them_on_layout_transitions()
     {
         RunSta(() =>
