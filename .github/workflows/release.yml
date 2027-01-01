@@ -156,13 +156,13 @@ jobs:
           if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Expected MAJOR.MINOR.PATCH.' }
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Download published baseline package (cached with retries)
-        if: steps.release.outputs.version == '0.1.2' || steps.release.outputs.version == '0.1.3' || steps.release.outputs.version == '0.1.4' || steps.release.outputs.version == '0.1.5' || steps.release.outputs.version == '0.1.6'
+        if: steps.release.outputs.version == '0.1.2' || steps.release.outputs.version == '0.1.3' || steps.release.outputs.version == '0.1.4' || steps.release.outputs.version == '0.1.5' || steps.release.outputs.version == '0.1.6' || steps.release.outputs.version == '0.1.7'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           DOCSET_RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
-          $baseline = if ($env:DOCSET_RELEASE_VERSION -ceq '0.1.6') {
+          $baseline = if ($env:DOCSET_RELEASE_VERSION -ceq '0.1.6' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.7') {
             '0.1.5'
           } elseif ($env:DOCSET_RELEASE_VERSION -ceq '0.1.5') {
             '0.1.4'
@@ -232,7 +232,7 @@ jobs:
             Output = "artifacts/release-ci/$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/install-test"
             WindowsSandbox = $true
           }
-          if ($env:DOCSET_RELEASE_VERSION -ceq '0.1.2' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.3' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.4' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.5' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.6') {
+          if ($env:DOCSET_RELEASE_VERSION -ceq '0.1.2' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.3' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.4' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.5' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.6' -or $env:DOCSET_RELEASE_VERSION -ceq '0.1.7') {
             $testParams['Version'] = $env:DOCSET_RELEASE_VERSION
             $testParams['PublishedBaseline'] = $env:BASELINE_NUPKG
           }

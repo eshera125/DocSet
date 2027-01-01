@@ -11,8 +11,8 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 if (!$IsWindows -or ![Environment]::Is64BitProcess) { throw 'Use PowerShell 7 on Windows x64.' }
 if ($LocalTestChannel -and $WindowsSandbox) { throw 'Specify either -LocalTestChannel or -WindowsSandbox.' }
-$baselineVersion = if ($Version -eq '0.1.6') { '0.1.5' } elseif ($Version -eq '0.1.5') { '0.1.4' } elseif ($Version -eq '0.1.4') { '0.1.3' } elseif ($Version -eq '0.1.3') { '0.1.2' } elseif ($Version -eq '0.1.2') { '0.1.1' } else { '0.1.0' }
-$baselinePackageHash = if ($Version -eq '0.1.6') {
+$baselineVersion = if ($Version -eq '0.1.6' -or $Version -eq '0.1.7') { '0.1.5' } elseif ($Version -eq '0.1.5') { '0.1.4' } elseif ($Version -eq '0.1.4') { '0.1.3' } elseif ($Version -eq '0.1.3') { '0.1.2' } elseif ($Version -eq '0.1.2') { '0.1.1' } else { '0.1.0' }
+$baselinePackageHash = if ($Version -eq '0.1.6' -or $Version -eq '0.1.7') {
     'E6C4DC96EB322C8B99A99C01FD7415AE66099D0E897EF08A2B7E5E3AD647A54D'
 } elseif ($Version -eq '0.1.5') {
     '614911F4D0C4730AE1F3DE50AF13895E19B91934753C5E91F51C1277D8995CAB'
@@ -25,7 +25,7 @@ $baselinePackageHash = if ($Version -eq '0.1.6') {
 } else {
     '19863E0675A22BDC494B2A82BE8A9CE10340B8612C02D4FC068F59508F5E71BE'
 }
-$baselineCommit = if ($Version -eq '0.1.6') {
+$baselineCommit = if ($Version -eq '0.1.6' -or $Version -eq '0.1.7') {
     'cc4c4eb3628ebd7ff9454d700275f35347afa5e6'
 } elseif ($Version -eq '0.1.5') {
     'e179e8c44700d7355a47b44a114c7cf5f005e678'
