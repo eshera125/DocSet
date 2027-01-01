@@ -111,6 +111,8 @@ try {
             [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) {
             throw 'E2E requires an unlocked, interactive Windows x64 desktop session.'
         }
+        Run 'Display preparation' 'display.log' pwsh @('-NoProfile', '-File', 'scripts/regression/prepare-display.ps1',
+            '-Output', (Join-Path $outputRoot 'display.json'))
         $publish = Join-Path $outputRoot 'win-x64'
         $versionArgs = if ($ReleaseVersion) { @("-p:Version=$ReleaseVersion") } else { @() }
         Run 'Windows x64 publish' 'publish.log' dotnet (@('publish', 'src/DocSet.Desktop/DocSet.Desktop.csproj',

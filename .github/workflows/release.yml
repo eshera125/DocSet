@@ -26,7 +26,9 @@ concurrency:
 jobs:
   verify:
     name: Release regression (All x2) and package
-    runs-on: windows-latest
+    # Default GitHub-hosted Windows. Optional repository variable DOCSET_WINDOWS_UI_RUNNER
+    # accepts a JSON runner label array for a dedicated interactive host with at least 1440x880 DIP.
+    runs-on: ${{ fromJSON(vars.DOCSET_WINDOWS_UI_RUNNER || '["windows-latest"]') }}
     timeout-minutes: 180
     outputs:
       version: ${{ steps.release.outputs.version }}
@@ -114,6 +116,7 @@ jobs:
             artifacts/release-ci/${{ github.run_attempt }}/regression/run.json
             artifacts/release-ci/${{ github.run_attempt }}/regression/*.log
             artifacts/release-ci/${{ github.run_attempt }}/regression/*.trx
+            artifacts/release-ci/${{ github.run_attempt }}/regression/display.json
             artifacts/release-ci/${{ github.run_attempt }}/regression/ui/review.md
       - uses: actions/upload-artifact@v4
         with:

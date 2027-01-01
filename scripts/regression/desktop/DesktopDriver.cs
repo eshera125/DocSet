@@ -399,6 +399,45 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
             throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
     }
 
+    public static System.Windows.Forms.Screen WindowScreen(AutomationElement window) =>
+        System.Windows.Forms.Screen.FromHandle(window.Current.NativeWindowHandle);
+
+    public static string? ValidateWindowPlacementRestorable(AutomationElement window, WindowPlacement placement, System.Windows.Forms.Screen screen)
+    {
+        NativeRect normal = placement.NormalPosition;
+        Rectangle monitor = screen.Bounds;
+        Rectangle workArea = screen.WorkingArea;
+        string? issue = WindowPlacementGeometry.ValidateNormalRectangle(
+            normal.Left, normal.Top, normal.Right, normal.Bottom, placement.ShowCommand,
+            monitor.Left, monitor.Top, monitor.Right, monitor.Bottom,
+            workArea.Left, workArea.Top, workArea.Right, workArea.Bottom,
+            out var normalScreen);
+        if (issue is not null) return issue;
+        RestoreWindowPlacement(window, placement);
+        WindowPlacement accepted = CaptureWindowPlacement(window);
+        if (!SameNormalPosition(accepted, placement))
+        {
+            NativeRect adjusted = accepted.NormalPosition;
+            var adjustedScreen = WindowPlacementGeometry.WorkspaceToScreen(
+                adjusted.Left, adjusted.Top, adjusted.Right, adjusted.Bottom,
+                monitor.Left, monitor.Top, workArea.Left, workArea.Top);
+            return $"Windows adjusted the initial WINDOWPLACEMENT normal rectangle {FormatRect(normalScreen)} to {FormatRect(adjustedScreen)} " +
+                $"within work area {workArea}; prepare a larger interactive desktop before running this scenario.";
+        }
+        return null;
+    }
+
+    private static string FormatRect((int Left, int Top, int Right, int Bottom) rectangle) =>
+        $"({rectangle.Left},{rectangle.Top})-({rectangle.Right},{rectangle.Bottom})";
+
+    public static bool SameNormalPosition(WindowPlacement first, WindowPlacement second)
+    {
+        return first.NormalPosition.Left == second.NormalPosition.Left &&
+            first.NormalPosition.Top == second.NormalPosition.Top &&
+            first.NormalPosition.Right == second.NormalPosition.Right &&
+            first.NormalPosition.Bottom == second.NormalPosition.Bottom;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct WindowPlacement
     {

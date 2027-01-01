@@ -125,7 +125,9 @@ jobs:
 
   windows-checks:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[windows-checks]'))
-    runs-on: windows-latest
+    # Default GitHub-hosted Windows. Optional repository variable DOCSET_WINDOWS_UI_RUNNER
+    # accepts a JSON runner label array for a dedicated interactive host with at least 1440x880 DIP.
+    runs-on: ${{ fromJSON(vars.DOCSET_WINDOWS_UI_RUNNER || '["windows-latest"]') }}
     timeout-minutes: 90
     name: Windows UI, E2E and PDF
     steps:
@@ -170,6 +172,8 @@ jobs:
             artifacts/pdf-check/run.json
             artifacts/pdf-check/pdf-verify.log
             artifacts/ui-check/run.json
+            artifacts/ui-check/display.json
+            artifacts/ui-check/display.log
             artifacts/ui-check/ui/review.md
             artifacts/ui-check/e2e-1.log
 

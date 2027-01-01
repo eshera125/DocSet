@@ -29,4 +29,19 @@
     <ProjectReference Include="..\..\src\DocSet.Desktop\DocSet.Desktop.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\scripts\regression\display\DisplayPolicy.cs" Link="DisplayPolicy.cs" />
+    <Compile Include="..\..\scripts\regression\desktop\WindowPlacementGeometry.cs" Link="WindowPlacementGeometry.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\scripts\regression\prepare-display.ps1" LogicalName="scripts/regression/prepare-display.ps1" />
+    <EmbeddedResource Include="..\..\scripts\regression\run.ps1" LogicalName="scripts/regression/run.ps1" />
+    <EmbeddedResource Include="..\..\scripts\regression\desktop\WindowPlacementGeometry.cs" LogicalName="scripts/regression/desktop/WindowPlacementGeometry.cs" />
+    <EmbeddedResource Include="..\..\scripts\regression\desktop\DesktopDriver.cs" LogicalName="scripts/regression/desktop/DesktopDriver.cs" />
+    <EmbeddedResource Include="..\..\scripts\regression\desktop\AcceptanceCases.cs" LogicalName="scripts/regression/desktop/AcceptanceCases.cs" />
+    <EmbeddedResource Include="..\..\.github\workflows\release.yml" LogicalName=".github/workflows/release.yml" />
+    <EmbeddedResource Include="..\..\.github\workflows\regression.yml" LogicalName=".github/workflows/regression.yml" />
+  </ItemGroup>
+
 </Project>

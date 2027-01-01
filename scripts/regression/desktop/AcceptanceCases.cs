@@ -385,6 +385,8 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         var initialState = windowPattern.Current.WindowVisualState;
         var initialPlacement = CaptureWindowPlacement(desktop.Main);
         var initialBounds = desktop.Main.Current.BoundingRectangle;
+        string? placementIssue = ValidateWindowPlacementRestorable(desktop.Main, initialPlacement, WindowScreen(desktop.Main));
+        if (placementIssue is not null) throw new InvalidOperationException(placementIssue);
         double scale = WindowDpiScale(desktop.Main);
         bool failed = false;
         try
@@ -443,15 +445,9 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             try
             {
                 RestoreWindowPlacement(desktop.Main, initialPlacement);
-                if (initialState == WindowVisualState.Maximized)
-                    Until("window restored to maximized", () => windowPattern.Current.WindowVisualState == WindowVisualState.Maximized);
+                Until("window visual state restored", () => windowPattern.Current.WindowVisualState == initialState);
                 Until("normal window placement restored", () =>
-                {
-                    var restored = CaptureWindowPlacement(desktop.Main).NormalPosition;
-                    var original = initialPlacement.NormalPosition;
-                    return restored.Left == original.Left && restored.Top == original.Top &&
-                           restored.Right == original.Right && restored.Bottom == original.Bottom;
-                });
+                    SameNormalPosition(CaptureWindowPlacement(desktop.Main), initialPlacement));
             }
             catch when (failed)
             {
