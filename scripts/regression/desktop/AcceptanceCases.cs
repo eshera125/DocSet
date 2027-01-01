@@ -303,9 +303,11 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
                 Text(Cell(grid, 1, 2)).Contains("Narrow second edited"));
             SelectCell(main, grid, 1, 0);
             var schemeFilter = ApplyColumnFilter(desktop.Process, grid, "Тип документа", "A synthetic");
+            Until("column filter input at 420 DIP", () => Value(schemeFilter.Edit) == "A synthetic");
             Until("column filter at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 1 &&
                 Text(Cell(grid, 0, 0)).Contains("A synthetic"));
             Invoke(schemeFilter.Reset);
+            Until("column filter input cleared at 420 DIP", () => Value(schemeFilter.Edit) == "");
             Until("column filter cleared at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 2 &&
                 Text(Cell(grid, 1, 0)).Contains("A synthetic") && Text(Cell(grid, 1, 2)).Contains("Narrow second edited"));
         }
@@ -386,25 +388,41 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         var header = Find(grid, column, byName: true, enabled: true, pattern: InvokePattern.Pattern);
         var toggle = Find(header, "Фильтр колонки", byName: true, enabled: true, pattern: TogglePattern.Pattern);
         ((TogglePattern)toggle.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
-        var controls = Wait($"column filter popup {column}", () =>
+        int resetCount = 0, editCount = 0, pairCount = 0;
+        (AutomationElement Edit, AutomationElement Reset) controls;
+        try
         {
-            var candidates = DesktopDriver.Windows(process).Where(w =>
-                Locate(w, column, byName: true) is not null &&
-                Locate(w, "Сортировать по возрастанию", byName: true) is not null)
-                .SelectMany(w =>
+            var pair = Wait($"column filter popup {column}", () =>
+            {
+                var candidates = new List<(AutomationElement Edit, AutomationElement Reset)>();
+                resetCount = 0;
+                editCount = 0;
+                pairCount = 0;
+                foreach (var window in DesktopDriver.Windows(process))
                 {
-                    var edits = w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit))
+                    var resetId = $"ColumnFilterReset:{column}";
+                    var reset = Locate(window, resetId, enabled: true, pattern: InvokePattern.Pattern);
+                    var edit = Locate(window, "ColumnFilterText", enabled: true, pattern: ValuePattern.Pattern);
+                    var resets = window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, resetId))
                         .Cast<AutomationElement>().Where(e => !e.Current.IsOffscreen && e.Current.IsEnabled &&
-                            e.TryGetCurrentPattern(ValuePattern.Pattern, out _)).ToArray();
-                    var resets = w.FindAll(TreeScope.Descendants, new AndCondition(
-                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
-                        new PropertyCondition(AutomationElement.NameProperty, "Сбросить")))
+                            e.TryGetCurrentPattern(InvokePattern.Pattern, out _)).Count();
+                    var edits = window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "ColumnFilterText"))
                         .Cast<AutomationElement>().Where(e => !e.Current.IsOffscreen && e.Current.IsEnabled &&
-                            e.TryGetCurrentPattern(InvokePattern.Pattern, out _)).ToArray();
-                    return edits.SelectMany(edit => resets.Select(reset => new { Edit = edit, Reset = reset }));
-                }).ToArray();
-            return candidates.Length == 1 ? candidates[0] : null;
-        });
+                            e.TryGetCurrentPattern(ValuePattern.Pattern, out _)).Count();
+                    resetCount += resets;
+                    editCount += edits;
+                    pairCount += resets * edits;
+                    if (resets == 1 && edits == 1 && reset is not null && edit is not null)
+                        candidates.Add((edit, reset));
+                }
+                return pairCount == 1 && candidates.Count == 1 ? Tuple.Create(candidates[0].Edit, candidates[0].Reset) : null;
+            });
+            controls = (pair.Item1, pair.Item2);
+        }
+        catch (TimeoutException e)
+        {
+            throw new TimeoutException($"Column filter popup {column}: reset candidates={resetCount}, edit candidates={editCount}, matched pairs={pairCount}.", e);
+        }
         ((ValuePattern)controls.Edit.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
         return (controls.Edit, controls.Reset);
     }
