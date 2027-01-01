@@ -186,7 +186,7 @@
     <DockPanel x:Name="RootShell" Background="{DynamicResource AppBackgroundBrush}" LastChildFill="True">
         <!-- ===== Единая верхняя панель (WindowChrome: объект + меню + действия + кнопки окна) ===== -->
         <Border x:Name="TitleBar" DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
-                BorderThickness="0,0,0,1" Height="36" Padding="6,0,0,0">
+                BorderThickness="0,0,0,1" Height="36">
             <DockPanel LastChildFill="True">
                 <!-- Системные кнопки закреплены у правого края независимо от отступов действий. -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
@@ -232,7 +232,7 @@
                 </StackPanel>
 
                 <!-- Левая группа: Кнопка навигации, объект и меню -->
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Style="{StaticResource IconButton}" Command="{Binding ToggleSidebarCommand}" Margin="0,0,4,0"
                             Visibility="{Binding ShowSidebarToggle, Converter={StaticResource BoolToVisibility}}"

@@ -617,6 +617,10 @@ public sealed class UiFoundationH31Tests
             window.Show();
             window.UpdateLayout();
             var bar = (Border)window.FindName("TitleBar");
+            Assert.Equal(new Thickness(0), bar.Padding);
+            var titleLayout = Assert.IsType<DockPanel>(bar.Child);
+            var leftGroup = Assert.IsType<StackPanel>(titleLayout.Children[2]);
+            Assert.Equal(new Thickness(6, 0, 0, 0), leftGroup.Margin);
             var toggle = ExcelGridController.FindVisualChildren<Control>(bar)
                 .Single(control => AutomationProperties.GetAutomationId(control) == "ToggleSidebarButton");
             Assert.False(harness.Shell.ShowSidebarToggle);
