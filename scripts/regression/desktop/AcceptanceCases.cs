@@ -268,6 +268,14 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
 
     private static void VerifyNarrowGrid((Process Process, AutomationElement Main) desktop)
     {
+        var matches = new List<(int Edit, int Reset)>();
+        AddFilterPair(matches, 1, 1, (a, b) => a == b, (a, b) => a == b);
+        AddFilterPair(matches, 1, 1, (a, b) => a == b, (a, b) => a == b);
+        AddFilterPair(matches, 1, 2, (a, b) => a == b, (a, b) => a == b);
+        Require(matches.Count == 1, "Duplicate elements or controls from different popups were matched incorrectly.");
+        AddFilterPair(matches, 2, 2, (a, b) => a == b, (a, b) => a == b);
+        Require(UniqueFilterPair(matches) is null,
+            "Two physical column filter pairs must be rejected.");
         var main = desktop.Main;
         Invoke(main, "Schemes");
         if (Locate(main, "InspectorCloseButton", enabled: true, pattern: InvokePattern.Pattern) is { } close)
@@ -388,43 +396,88 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         var header = Find(grid, column, byName: true, enabled: true, pattern: InvokePattern.Pattern);
         var toggle = Find(header, "Фильтр колонки", byName: true, enabled: true, pattern: TogglePattern.Pattern);
         ((TogglePattern)toggle.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
-        int resetCount = 0, editCount = 0, pairCount = 0;
+        int resetCount = 0, editCount = 0, pairCount = 0, uniqueResets = 0, uniqueEdits = 0, uniquePairs = 0;
         (AutomationElement Edit, AutomationElement Reset) controls;
         try
         {
             var pair = Wait($"column filter popup {column}", () =>
             {
                 var candidates = new List<(AutomationElement Edit, AutomationElement Reset)>();
+                var allResets = new List<AutomationElement>();
+                var allEdits = new List<AutomationElement>();
                 resetCount = 0;
                 editCount = 0;
                 pairCount = 0;
                 foreach (var window in DesktopDriver.Windows(process))
                 {
                     var resetId = $"ColumnFilterReset:{column}";
-                    var reset = Locate(window, resetId, enabled: true, pattern: InvokePattern.Pattern);
-                    var edit = Locate(window, "ColumnFilterText", enabled: true, pattern: ValuePattern.Pattern);
                     var resets = window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, resetId))
                         .Cast<AutomationElement>().Where(e => !e.Current.IsOffscreen && e.Current.IsEnabled &&
-                            e.TryGetCurrentPattern(InvokePattern.Pattern, out _)).Count();
+                            e.TryGetCurrentPattern(InvokePattern.Pattern, out _)).ToArray();
                     var edits = window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "ColumnFilterText"))
                         .Cast<AutomationElement>().Where(e => !e.Current.IsOffscreen && e.Current.IsEnabled &&
-                            e.TryGetCurrentPattern(ValuePattern.Pattern, out _)).Count();
-                    resetCount += resets;
-                    editCount += edits;
-                    pairCount += resets * edits;
-                    if (resets == 1 && edits == 1 && reset is not null && edit is not null)
-                        candidates.Add((edit, reset));
+                            e.TryGetCurrentPattern(ValuePattern.Pattern, out _)).ToArray();
+                    resetCount += resets.Length;
+                    editCount += edits.Length;
+                    foreach (var reset in resets)
+                    {
+                        if (!allResets.Any(e => Automation.Compare(e, reset))) allResets.Add(reset);
+                        foreach (var edit in edits)
+                        {
+                            if (AddFilterPair(candidates, edit, reset, Automation.Compare,
+                                (a, b) => ShareFilterPopup(a, b, grid))) pairCount++;
+                        }
+                    }
+                    foreach (var edit in edits)
+                        if (!allEdits.Any(e => Automation.Compare(e, edit))) allEdits.Add(edit);
                 }
-                return pairCount == 1 && candidates.Count == 1 ? Tuple.Create(candidates[0].Edit, candidates[0].Reset) : null;
+                uniqueResets = allResets.Count;
+                uniqueEdits = allEdits.Count;
+                uniquePairs = candidates.Count;
+                var match = UniqueFilterPair(candidates);
+                return match is { } selected ? Tuple.Create(selected.Edit, selected.Reset) : null;
             });
             controls = (pair.Item1, pair.Item2);
         }
         catch (TimeoutException e)
         {
-            throw new TimeoutException($"Column filter popup {column}: reset candidates={resetCount}, edit candidates={editCount}, matched pairs={pairCount}.", e);
+            throw new TimeoutException($"Column filter popup {column}: reset candidates={resetCount} (unique={uniqueResets}), edit candidates={editCount} (unique={uniqueEdits}), matched pairs={pairCount} (unique={uniquePairs}).", e);
         }
         ((ValuePattern)controls.Edit.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
         return (controls.Edit, controls.Reset);
+    }
+
+    private static (T Edit, T Reset)? UniqueFilterPair<T>(IReadOnlyList<(T Edit, T Reset)> pairs) =>
+        pairs.Count == 1 ? pairs[0] : null;
+
+    private static bool AddFilterPair<T>(List<(T Edit, T Reset)> pairs, T edit, T reset,
+        Func<T, T, bool> sameElement, Func<T, T, bool> samePopup)
+    {
+        if (!samePopup(edit, reset)) return false;
+        if (!pairs.Any(p => sameElement(p.Edit, edit) && sameElement(p.Reset, reset)))
+            pairs.Add((edit, reset));
+        return true;
+    }
+
+    private static bool ShareFilterPopup(AutomationElement reset, AutomationElement edit, AutomationElement grid)
+    {
+        int mainHandle = 0;
+        for (AutomationElement? current = grid; current is not null; current = TreeWalker.RawViewWalker.GetParent(current))
+            if (current.Current.NativeWindowHandle != 0) { mainHandle = current.Current.NativeWindowHandle; break; }
+        if (mainHandle == 0) return false;
+        AutomationElement? PopupAncestor(AutomationElement element)
+        {
+            for (AutomationElement? current = element; current is not null; current = TreeWalker.RawViewWalker.GetParent(current))
+            {
+                if (Automation.Compare(current, AutomationElement.RootElement) || current.Current.NativeWindowHandle == mainHandle)
+                    return null;
+                if (current.Current.NativeWindowHandle != 0) return current;
+            }
+            return null;
+        }
+        var resetPopup = PopupAncestor(reset);
+        var editPopup = PopupAncestor(edit);
+        return resetPopup is not null && editPopup is not null && Automation.Compare(resetPopup, editPopup);
     }
 
     private static void VerifyTopMenuAccessibilityInNarrowWindow((Process Process, AutomationElement Main) desktop)

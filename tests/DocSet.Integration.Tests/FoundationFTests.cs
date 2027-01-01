@@ -38,24 +38,48 @@ public sealed class FoundationFTests(Xunit.Abstractions.ITestOutputHelper output
         Directory.CreateDirectory(_root);
         var path = Path.Combine(_root, "shared.json");
         JsonRecognitionStore.WriteAtomic(path, "previous");
-        using var entered = new ManualResetEventSlim();
-
-        Task pending;
-        using (var reader = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using var failedReplace = new ManualResetEventSlim();
+        Thread? writerThread = null;
+        string? previous = null;
+        Exception? readerError = null;
+        var reader = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        System.EventHandler<System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs> onException = (_, args) =>
         {
-            pending = Task.Run(() => JsonRecognitionStore.WriteAtomic(path, "committed", () =>
+            if (Thread.CurrentThread == writerThread && args.Exception is IOException error &&
+                error.HResult is unchecked((int)0x80070020) or unchecked((int)0x80070497))
             {
-                var gate = RecognitionStorageLock.Acquire(Path.Combine(_root, "publish.lock"));
-                entered.Set();
-                return gate;
-            }));
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)), "The writer didn't reach publication.");
-            var delay = Task.Delay(100);
-            Assert.Same(delay, await Task.WhenAny(pending, delay));
-            Assert.Equal("\"previous\"", File.ReadAllText(path));
-        }
+                writerThread = null;
+                try { previous = File.ReadAllText(path); }
+                catch (Exception readError) { readerError = readError; }
+                finally { reader.Dispose(); failedReplace.Set(); }
+            }
+        };
 
-        await pending;
+        AppDomain.CurrentDomain.FirstChanceException += onException;
+        var pending = Task.Factory.StartNew(() => JsonRecognitionStore.WriteAtomic(path, "committed", () =>
+        {
+            var gate = RecognitionStorageLock.Acquire(Path.Combine(_root, "publish.lock"));
+            writerThread = Thread.CurrentThread;
+            return gate;
+        }), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Exception? assertionError = null;
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => failedReplace.IsSet || pending.IsCompleted, TimeSpan.FromSeconds(5)),
+                "The writer didn't reach a failed publication attempt.");
+            Assert.True(failedReplace.IsSet, "The writer completed without the expected sharing violation.");
+            Assert.Null(readerError);
+            Assert.Equal("\"previous\"", previous);
+        }
+        catch (Exception error) { assertionError = error; }
+        finally
+        {
+            reader.Dispose();
+            AppDomain.CurrentDomain.FirstChanceException -= onException;
+        }
+        try { await pending; }
+        catch (Exception error) when (assertionError is not null) { throw new AggregateException(assertionError, error); }
+        if (assertionError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(assertionError).Throw();
         Assert.Equal("\"committed\"", File.ReadAllText(path));
         Assert.Empty(Directory.EnumerateFiles(_root, "*.tmp"));
     }
