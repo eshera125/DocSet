@@ -94,11 +94,16 @@ internal sealed partial class AcceptanceCases
         var cell = SelectCell(main, grid, row, column);
         Keys(main, cell, Key.F2);
         var editor = Wait("active grid editor", () => AutomationElement.FocusedElement is { } focus &&
-            focus.Current.ControlType == ControlType.Edit && focus.Current.ProcessId == main.Current.ProcessId ? focus : null);
+            focus.Current.ControlType == ControlType.Edit && cell.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)).Cast<AutomationElement>()
+                .Any(e => e.GetRuntimeId().SequenceEqual(focus.GetRuntimeId())) ? focus : null);
         ((ValuePattern)editor.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
         Until("grid editor contains input", () => Value(editor) == value);
         Keys(main, editor, Key.Enter);
-        Until("committed grid edit", () => Text(grid).Contains(value));
+        Until("grid editor closed after commit", () =>
+            Cell(grid, row, column).FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)) is null);
+        Until("committed grid cell text", () => Text(Cell(grid, row, column)) == value);
     }
 
     private static void ReplaceSharedPdf((Process Process, AutomationElement Main) desktop, string pdf)

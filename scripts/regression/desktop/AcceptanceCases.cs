@@ -302,10 +302,10 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             Until("edited scheme retained at 420 DIP", () => Text(Cell(grid, 1, 0)).Contains("A synthetic") &&
                 Text(Cell(grid, 1, 2)).Contains("Narrow second edited"));
             SelectCell(main, grid, 1, 0);
-            ApplyColumnFilter(desktop.Process, grid, "Тип документа", "A synthetic");
+            var schemeFilter = ApplyColumnFilter(desktop.Process, grid, "Тип документа", "A synthetic");
             Until("column filter at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 1 &&
                 Text(Cell(grid, 0, 0)).Contains("A synthetic"));
-            Invoke(InProcess(desktop.Process, "Сбросить", ControlType.Button));
+            Invoke(schemeFilter.Reset);
             Until("column filter cleared at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 2 &&
                 Text(Cell(grid, 1, 0)).Contains("A synthetic") && Text(Cell(grid, 1, 2)).Contains("Narrow second edited"));
         }
@@ -330,14 +330,17 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             ResizeWindow(main, Math.Round(420 * scale), Math.Round(700 * scale));
             Invoke(main, "Organizations");
             var grid = Find(main, "Grid");
+            UntilOrganizationState("initial row", grid, 1, null);
             EditCell(main, grid, 0, 0, "Synthetic customer edited");
+            UntilOrganizationState("edited text before filtering", grid, 1, "Synthetic customer edited");
             SelectCell(main, grid, 0, 0);
-            ApplyColumnFilter(desktop.Process, grid, "Наименование", "absent synthetic organization");
-            Until("organization column filter at 420 DIP", () => ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 0);
-            Invoke(InProcess(desktop.Process, "Сбросить", ControlType.Button));
-            Until("organization column filter cleared at 420 DIP", () =>
-                ((GridPattern)grid.GetCurrentPattern(GridPattern.Pattern)).Current.RowCount == 1 &&
-                Text(Cell(grid, 0, 0)).Contains("Synthetic customer edited"));
+            var filter = ApplyColumnFilter(desktop.Process, grid, "Наименование", "absent synthetic organization");
+            Until("organization filter input at 420 DIP", () => Value(filter.Edit) == "absent synthetic organization");
+            UntilOrganizationState("filter applied", grid, 0, null);
+            Invoke(filter.Reset);
+            Until("organization filter input cleared at 420 DIP", () => Value(filter.Edit) == "");
+            UntilOrganizationState("row restored", grid, 1, null);
+            UntilOrganizationState("edited text restored", grid, 1, "Synthetic customer edited");
             EditCell(main, grid, 0, 0, "Synthetic customer");
         }
         finally
@@ -349,21 +352,61 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         }
     }
 
-    private static void ApplyColumnFilter(Process process, AutomationElement grid, string column, string value)
+    private static void UntilOrganizationState(string stage, AutomationElement grid, int expectedRows, string? expectedText)
+    {
+        int rows = -1;
+        bool visible = false, matches = false;
+        try
+        {
+            Until($"organization {stage} at 420 DIP", () =>
+            {
+                var pattern = (GridPattern)grid.GetCurrentPattern(GridPattern.Pattern);
+                rows = pattern.Current.RowCount;
+                visible = false;
+                matches = false;
+                if (rows != expectedRows) return false;
+                if (expectedText is not null)
+                {
+                    var cell = pattern.GetItem(0, 0);
+                    if (cell is null) return false;
+                    visible = !cell.Current.IsOffscreen;
+                    matches = visible && Text(cell) == expectedText;
+                }
+                return expectedText is null || visible && matches;
+            });
+        }
+        catch (TimeoutException e)
+        {
+            throw new TimeoutException($"Organization {stage} at 420 DIP: rowCount={rows}, cellVisible={visible}, textMatches={matches}.", e);
+        }
+    }
+
+    private static (AutomationElement Edit, AutomationElement Reset) ApplyColumnFilter(Process process, AutomationElement grid, string column, string value)
     {
         var header = Find(grid, column, byName: true, enabled: true, pattern: InvokePattern.Pattern);
         var toggle = Find(header, "Фильтр колонки", byName: true, enabled: true, pattern: TogglePattern.Pattern);
         ((TogglePattern)toggle.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
-        var reset = InProcess(process, "Сбросить", ControlType.Button);
-        AutomationElement? scope = reset;
-        AutomationElement? edit = null;
-        while (scope != null && edit == null)
+        var controls = Wait($"column filter popup {column}", () =>
         {
-            scope = TreeWalker.ControlViewWalker.GetParent(scope);
-            edit = scope?.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
-        }
-        Require(edit != null, "Column filter text box was not found.");
-        ((ValuePattern)edit!.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
+            var candidates = DesktopDriver.Windows(process).Where(w =>
+                Locate(w, column, byName: true) is not null &&
+                Locate(w, "Сортировать по возрастанию", byName: true) is not null)
+                .SelectMany(w =>
+                {
+                    var edits = w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit))
+                        .Cast<AutomationElement>().Where(e => !e.Current.IsOffscreen && e.Current.IsEnabled &&
+                            e.TryGetCurrentPattern(ValuePattern.Pattern, out _)).ToArray();
+                    var resets = w.FindAll(TreeScope.Descendants, new AndCondition(
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                        new PropertyCondition(AutomationElement.NameProperty, "Сбросить")))
+                        .Cast<AutomationElement>().Where(e => !e.Current.IsOffscreen && e.Current.IsEnabled &&
+                            e.TryGetCurrentPattern(InvokePattern.Pattern, out _)).ToArray();
+                    return edits.SelectMany(edit => resets.Select(reset => new { Edit = edit, Reset = reset }));
+                }).ToArray();
+            return candidates.Length == 1 ? candidates[0] : null;
+        });
+        ((ValuePattern)controls.Edit.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
+        return (controls.Edit, controls.Reset);
     }
 
     private static void VerifyTopMenuAccessibilityInNarrowWindow((Process Process, AutomationElement Main) desktop)
