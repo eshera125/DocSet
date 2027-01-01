@@ -89,7 +89,7 @@ internal sealed partial class AcceptanceCases
         return Find(Find(main, "LibraryRows"), "Grid");
     }
 
-    private static void EditCell(AutomationElement main, AutomationElement grid, int row, int column, string value)
+    private static void EditCell(AutomationElement main, AutomationElement grid, int row, int column, string value, bool organization = false)
     {
         var cell = SelectCell(main, grid, row, column);
         Keys(main, cell, Key.F2);
@@ -103,7 +103,10 @@ internal sealed partial class AcceptanceCases
         Until("grid editor closed after commit", () =>
             Cell(grid, row, column).FindFirst(TreeScope.Descendants,
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)) is null);
-        Until("committed grid cell text", () => Text(Cell(grid, row, column)) == value);
+        if (organization)
+            UntilOrganizationState("committed text", grid, 1, value);
+        else
+            Until("committed grid cell text", () => Text(Cell(grid, row, column)) == value);
     }
 
     private static void ReplaceSharedPdf((Process Process, AutomationElement Main) desktop, string pdf)

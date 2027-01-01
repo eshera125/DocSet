@@ -2,6 +2,8 @@
 
 ## Workspace E2E — 01.01.2027
 
+[CI на d7ccafc](https://github.com/eshera125/DocSet/actions/runs/53183073348) прошёл Full Windows, E2E 40/41. После сброса фильтра строка вернулась, но текст не совпал. Новый WPF-тест проверяет модель и отображение ячейки. E2E сравнивает единственный видимый текстовый узел с введённым значением. Ревью AM PASS. Release Acceptance и Desktop.Tests собраны на Linux с прежним CS4014 в Desktop.Tests. Причину расхождения предстоит проверить в Windows CI.
+
 [CI на 324fb20](https://github.com/eshera125/DocSet/actions/runs/53177664594) выявил двойное обнаружение элементов фильтра и сбой теста атомарной записи. Драйвер различает физические пары элементов UIA, тест записи ожидает реального конфликта доступа. Ревью AM PASS. Release Acceptance и Integration.Tests собраны на Linux без предупреждений. Проверка поведения на Windows ожидается в CI.
 
 [CI на 2420edf](https://github.com/eshera125/DocSet/actions/runs/53172403480) прошёл 40/41 E2E. Драйвер не нашёл фильтр «Тип документа». Добавлены AutomationId поля и сброса, проверка ввода и очистки, диагностика числа совпадений. Ревью AM PASS, Release Acceptance на Linux собран без предупреждений. Требуется повторный Windows CI.

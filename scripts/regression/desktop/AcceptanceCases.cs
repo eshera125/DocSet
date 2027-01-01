@@ -341,7 +341,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             Invoke(main, "Organizations");
             var grid = Find(main, "Grid");
             UntilOrganizationState("initial row", grid, 1, null);
-            EditCell(main, grid, 0, 0, "Synthetic customer edited");
+            EditCell(main, grid, 0, 0, "Synthetic customer edited", organization: true);
             UntilOrganizationState("edited text before filtering", grid, 1, "Synthetic customer edited");
             SelectCell(main, grid, 0, 0);
             var filter = ApplyColumnFilter(desktop.Process, grid, "Наименование", "absent synthetic organization");
@@ -351,7 +351,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             Until("organization filter input cleared at 420 DIP", () => Value(filter.Edit) == "");
             UntilOrganizationState("row restored", grid, 1, null);
             UntilOrganizationState("edited text restored", grid, 1, "Synthetic customer edited");
-            EditCell(main, grid, 0, 0, "Synthetic customer");
+            EditCell(main, grid, 0, 0, "Synthetic customer", organization: true);
         }
         finally
         {
@@ -365,7 +365,8 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
     private static void UntilOrganizationState(string stage, AutomationElement grid, int expectedRows, string? expectedText)
     {
         int rows = -1;
-        bool visible = false, matches = false;
+        bool visible = false, matches = false, original = false, editor = false, missing = false;
+        int textNodes = 0, nonEmptyTextNodes = 0, visibleTextNodes = 0;
         try
         {
             Until($"organization {stage} at 420 DIP", () =>
@@ -374,21 +375,47 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
                 rows = pattern.Current.RowCount;
                 visible = false;
                 matches = false;
+                original = false;
+                editor = false;
+                missing = false;
+                textNodes = 0;
+                nonEmptyTextNodes = 0;
+                visibleTextNodes = 0;
                 if (rows != expectedRows) return false;
                 if (expectedText is not null)
                 {
                     var cell = pattern.GetItem(0, 0);
                     if (cell is null) return false;
                     visible = !cell.Current.IsOffscreen;
-                    matches = visible && Text(cell) == expectedText;
+                    var cellBounds = cell.Current.BoundingRectangle;
+                    var nodes = cell.FindAll(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().ToArray();
+                    var nonEmptyNodes = nodes.Where(node => node.Current.Name.Length > 0).ToArray();
+                    var names = nonEmptyNodes.Select(node => node.Current.Name).ToArray();
+                    var visibleNames = nonEmptyNodes.Where(node => IsDisplayedTextNode(node, cellBounds)).Select(node => node.Current.Name).ToArray();
+                    textNodes = nodes.Length;
+                    nonEmptyTextNodes = names.Length;
+                    visibleTextNodes = visibleNames.Length;
+                    missing = visible && visibleNames.Length == 0;
+                    original = visibleNames.Any(name => name == "Synthetic customer");
+                    editor = cell.FindFirst(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)) is not null;
+                    matches = visible && !editor && visibleNames.Length == 1 && string.Equals(visibleNames[0], expectedText, StringComparison.Ordinal);
                 }
                 return expectedText is null || visible && matches;
             });
         }
         catch (TimeoutException e)
         {
-            throw new TimeoutException($"Organization {stage} at 420 DIP: rowCount={rows}, cellVisible={visible}, textMatches={matches}.", e);
+            throw new TimeoutException($"Organization {stage} at 420 DIP: rowCount={rows}, cellVisible={visible}, textMatches={matches}, originalRestored={original}, textMissing={missing}, textNodes={textNodes}, nonEmptyTextNodes={nonEmptyTextNodes}, visibleTextNodes={visibleTextNodes}, editorPresent={editor}.", e);
         }
+    }
+
+    private static bool IsDisplayedTextNode(AutomationElement node, System.Windows.Rect cellBounds)
+    {
+        if (node.Current.IsOffscreen || cellBounds.IsEmpty) return false;
+        System.Windows.Rect bounds = node.Current.BoundingRectangle;
+        return !bounds.IsEmpty && bounds.Width > 0.1 && bounds.Height > 0.1 && cellBounds.IntersectsWith(bounds);
     }
 
     private static (AutomationElement Edit, AutomationElement Reset) ApplyColumnFilter(Process process, AutomationElement grid, string column, string value)
