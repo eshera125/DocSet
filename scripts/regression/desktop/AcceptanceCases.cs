@@ -330,6 +330,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
 
     private static void VerifyNarrowOrganizationFilter((Process Process, AutomationElement Main) desktop)
     {
+        VerifyOrganizationCellMatching();
         var main = desktop.Main;
         var initialBounds = main.Current.BoundingRectangle;
         var windowPattern = (WindowPattern)main.GetCurrentPattern(WindowPattern.Pattern);
@@ -349,7 +350,20 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             UntilOrganizationState("filter applied", grid, 0, null);
             Invoke(filter.Reset);
             Until("organization filter input cleared at 420 DIP", () => Value(filter.Edit) == "");
+            var toggle = (TogglePattern)filter.Toggle.GetCurrentPattern(TogglePattern.Pattern);
+            if (toggle.Current.ToggleState == ToggleState.On) toggle.Toggle();
+            try
+            {
+                Until("organization filter popup closed at 420 DIP", () =>
+                    toggle.Current.ToggleState == ToggleState.Off &&
+                    PopupElementHidden(filter.Edit) && PopupElementHidden(filter.Reset));
+            }
+            catch (TimeoutException e)
+            {
+                throw new TimeoutException($"Organization filter popup at 420 DIP: toggleState={toggle.Current.ToggleState}, editHidden={PopupElementHidden(filter.Edit)}, resetHidden={PopupElementHidden(filter.Reset)}.", e);
+            }
             UntilOrganizationState("row restored", grid, 1, null);
+            SelectCell(main, grid, 0, 0);
             UntilOrganizationState("edited text restored", grid, 1, "Synthetic customer edited");
             EditCell(main, grid, 0, 0, "Synthetic customer", organization: true);
         }
@@ -365,7 +379,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
     private static void UntilOrganizationState(string stage, AutomationElement grid, int expectedRows, string? expectedText)
     {
         int rows = -1;
-        bool visible = false, matches = false, original = false, editor = false, missing = false;
+        bool visible = false, matches = false, original = false, editor = false, missing = false, valueAvailable = false, valueMatches = false;
         int textNodes = 0, nonEmptyTextNodes = 0, visibleTextNodes = 0;
         try
         {
@@ -378,6 +392,8 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
                 original = false;
                 editor = false;
                 missing = false;
+                valueAvailable = false;
+                valueMatches = false;
                 textNodes = 0;
                 nonEmptyTextNodes = 0;
                 visibleTextNodes = 0;
@@ -400,15 +416,42 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
                     original = visibleNames.Any(name => name == "Synthetic customer");
                     editor = cell.FindFirst(TreeScope.Descendants,
                         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)) is not null;
-                    matches = visible && !editor && visibleNames.Length == 1 && string.Equals(visibleNames[0], expectedText, StringComparison.Ordinal);
+                    valueAvailable = cell.TryGetCurrentPattern(ValuePattern.Pattern, out var valuePattern);
+                    valueMatches = valueAvailable && string.Equals(((ValuePattern)valuePattern).Current.Value, expectedText, StringComparison.Ordinal);
+                    matches = OrganizationCellMatches(visible, editor, textNodes, names, visibleNames, valueAvailable, valueMatches, expectedText);
                 }
                 return expectedText is null || visible && matches;
             });
         }
         catch (TimeoutException e)
         {
-            throw new TimeoutException($"Organization {stage} at 420 DIP: rowCount={rows}, cellVisible={visible}, textMatches={matches}, originalRestored={original}, textMissing={missing}, textNodes={textNodes}, nonEmptyTextNodes={nonEmptyTextNodes}, visibleTextNodes={visibleTextNodes}, editorPresent={editor}.", e);
+            throw new TimeoutException($"Organization {stage} at 420 DIP: rowCount={rows}, cellVisible={visible}, textMatches={matches}, originalRestored={original}, textMissing={missing}, textNodes={textNodes}, nonEmptyTextNodes={nonEmptyTextNodes}, visibleTextNodes={visibleTextNodes}, editorPresent={editor}, valueAvailable={valueAvailable}, valueMatches={valueMatches}.", e);
         }
+    }
+
+    private static bool OrganizationCellMatches(bool visible, bool editor, int textNodes, string[] names, string[] visibleNames, bool valueAvailable, bool valueMatches, string expected) =>
+        visible && !editor && names.All(name => string.Equals(name, expected, StringComparison.Ordinal)) && (visibleNames.Length == 0
+            ? textNodes == 0 && valueAvailable && valueMatches
+            : visibleNames.Length == 1 && string.Equals(visibleNames[0], expected, StringComparison.Ordinal) && (!valueAvailable || valueMatches));
+
+    private static void VerifyOrganizationCellMatching()
+    {
+        if (!OrganizationCellMatches(true, false, 0, [], [], true, true, "edited") ||
+            !OrganizationCellMatches(true, false, 1, ["edited"], ["edited"], false, false, "edited") ||
+            OrganizationCellMatches(true, false, 1, ["original"], ["original"], true, true, "edited") ||
+            OrganizationCellMatches(true, false, 2, ["edited", "original"], ["edited"], true, true, "edited") ||
+            OrganizationCellMatches(true, false, 1, ["edited"], ["edited"], true, false, "edited") ||
+            OrganizationCellMatches(true, false, 1, [], [], true, true, "edited") ||
+            OrganizationCellMatches(false, false, 0, [], [], true, true, "edited") ||
+            OrganizationCellMatches(true, true, 0, [], [], true, true, "edited") ||
+            OrganizationCellMatches(true, false, 0, [], [], false, false, "edited"))
+            throw new InvalidOperationException("Organization cell matching regression.");
+    }
+
+    private static bool PopupElementHidden(AutomationElement element)
+    {
+        try { return element.Current.IsOffscreen; }
+        catch (ElementNotAvailableException) { return true; }
     }
 
     private static bool IsDisplayedTextNode(AutomationElement node, System.Windows.Rect cellBounds)
@@ -418,7 +461,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         return !bounds.IsEmpty && bounds.Width > 0.1 && bounds.Height > 0.1 && cellBounds.IntersectsWith(bounds);
     }
 
-    private static (AutomationElement Edit, AutomationElement Reset) ApplyColumnFilter(Process process, AutomationElement grid, string column, string value)
+    private static (AutomationElement Edit, AutomationElement Reset, AutomationElement Toggle) ApplyColumnFilter(Process process, AutomationElement grid, string column, string value)
     {
         var header = Find(grid, column, byName: true, enabled: true, pattern: InvokePattern.Pattern);
         var toggle = Find(header, "Фильтр колонки", byName: true, enabled: true, pattern: TogglePattern.Pattern);
@@ -471,7 +514,7 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
             throw new TimeoutException($"Column filter popup {column}: reset candidates={resetCount} (unique={uniqueResets}), edit candidates={editCount} (unique={uniqueEdits}), matched pairs={pairCount} (unique={uniquePairs}).", e);
         }
         ((ValuePattern)controls.Edit.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
-        return (controls.Edit, controls.Reset);
+        return (controls.Edit, controls.Reset, toggle);
     }
 
     private static (T Edit, T Reset)? UniqueFilterPair<T>(IReadOnlyList<(T Edit, T Reset)> pairs) =>
