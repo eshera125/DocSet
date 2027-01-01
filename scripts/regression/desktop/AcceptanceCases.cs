@@ -368,8 +368,22 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
 
     private static void VerifyTopMenuAccessibilityInNarrowWindow((Process Process, AutomationElement Main) desktop)
     {
+        nint previousDpi = SetPerMonitorV2DpiAwareness();
+        try
+        {
+            VerifyTopMenuAccessibilityWithPhysicalCoordinates(desktop);
+        }
+        finally
+        {
+            RestoreDpiAwareness(previousDpi);
+        }
+    }
+
+    private static void VerifyTopMenuAccessibilityWithPhysicalCoordinates((Process Process, AutomationElement Main) desktop)
+    {
         var windowPattern = (WindowPattern)desktop.Main.GetCurrentPattern(WindowPattern.Pattern);
         var initialState = windowPattern.Current.WindowVisualState;
+        var initialPlacement = CaptureWindowPlacement(desktop.Main);
         var initialBounds = desktop.Main.Current.BoundingRectangle;
         double scale = WindowDpiScale(desktop.Main);
         bool failed = false;
@@ -383,17 +397,32 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
                     : Math.Round(heightDip * scale);
                 double minHeight = Math.Round(360.0 * scale);
                 double targetHeight = Math.Max(minHeight, Math.Min(Math.Round(heightDip * scale), maxHeight));
-                ResizeWindow(desktop.Main, targetWidth, targetHeight);
+                // Exercise the native bypass even when UI Automation happens to fit the monitor.
+                ResizeWindow(desktop.Main, targetWidth, targetHeight, forceNative: widthDip == 1360.0);
                 Until($"window reaches {widthDip:0} DIP", () =>
                     Math.Abs(desktop.Main.Current.BoundingRectangle.Width / scale - widthDip) < 2);
-                var compactMenu = InProcessById(desktop.Process, "CompactMenuButton", ControlType.MenuItem);
+                var compactMenu = Wait("CompactMenuButton bounds", () =>
+                {
+                    var menu = desktop.Main.FindFirst(TreeScope.Descendants, new AndCondition(
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem),
+                        new PropertyCondition(AutomationElement.AutomationIdProperty, "CompactMenuButton")));
+                    if (menu is null) return null;
+                    var bounds = menu.Current.BoundingRectangle;
+                    return !bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0 ? menu : null;
+                });
+                PositionWindowForMenu(desktop.Main, compactMenu);
+                compactMenu = InProcessById(desktop.Process, "CompactMenuButton", ControlType.MenuItem);
                 var menuBounds = compactMenu.Current.BoundingRectangle;
                 var winBounds = desktop.Main.Current.BoundingRectangle;
+                var work = System.Windows.Forms.Screen.FromHandle(desktop.Main.Current.NativeWindowHandle).WorkingArea;
                 Require(Math.Abs(winBounds.Width / scale - widthDip) < 2,
                     $"Window width is {winBounds.Width / scale:0.##} DIP instead of {widthDip:0} DIP.");
                 Require(!menuBounds.IsEmpty && menuBounds.Width > 0 && menuBounds.Height > 0 &&
                         menuBounds.Left >= winBounds.Left - 2 && menuBounds.Right <= winBounds.Right + 2,
                     $"CompactMenuButton is clipped or offscreen at {widthDip:0}x{heightDip:0} DIP ({targetWidth:0}x{targetHeight:0} px).");
+                Require(menuBounds.Left >= work.Left && menuBounds.Right <= work.Right &&
+                        menuBounds.Top >= work.Top && menuBounds.Bottom <= work.Bottom,
+                    $"CompactMenuButton is outside the monitor work area at {widthDip:0} DIP: menu={menuBounds}, work area={work}.");
                 ((ExpandCollapsePattern)compactMenu.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
                 var help = InProcessById(desktop.Process, "MenuCategoryHelp", ControlType.MenuItem);
                 ((ExpandCollapsePattern)help.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
@@ -413,15 +442,16 @@ internal sealed partial class AcceptanceCases(DesktopDriver driver, string root,
         {
             try
             {
+                RestoreWindowPlacement(desktop.Main, initialPlacement);
                 if (initialState == WindowVisualState.Maximized)
-                {
-                    windowPattern.SetWindowVisualState(WindowVisualState.Maximized);
                     Until("window restored to maximized", () => windowPattern.Current.WindowVisualState == WindowVisualState.Maximized);
-                }
-                else if (!initialBounds.IsEmpty && initialBounds.Width > 0 && initialBounds.Height > 0)
+                Until("normal window placement restored", () =>
                 {
-                    ResizeWindow(desktop.Main, initialBounds.Width, initialBounds.Height);
-                }
+                    var restored = CaptureWindowPlacement(desktop.Main).NormalPosition;
+                    var original = initialPlacement.NormalPosition;
+                    return restored.Left == original.Left && restored.Top == original.Top &&
+                           restored.Right == original.Right && restored.Bottom == original.Bottom;
+                });
             }
             catch when (failed)
             {

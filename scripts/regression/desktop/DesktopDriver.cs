@@ -306,7 +306,7 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
         }
     }
 
-    public static void ResizeWindow(AutomationElement window, double width, double height)
+    public static void ResizeWindow(AutomationElement window, double width, double height, bool forceNative = false)
     {
         var windowPattern = (WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern);
         if (windowPattern.Current.WindowVisualState != WindowVisualState.Normal)
@@ -314,13 +314,103 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
             windowPattern.SetWindowVisualState(WindowVisualState.Normal);
             Until("window restored to normal state", () => windowPattern.Current.WindowVisualState == WindowVisualState.Normal);
         }
-        var transform = (TransformPattern)window.GetCurrentPattern(TransformPattern.Pattern);
-        transform.Resize(width, height);
-        Until($"window resized to {width:0}x{height:0}", () =>
+        bool ReachedSize()
         {
             var bounds = window.Current.BoundingRectangle;
-            return !bounds.IsEmpty && Math.Abs(bounds.Width - width) <= 24 && Math.Abs(bounds.Height - height) <= 24;
-        });
+            double tolerance = 2 * WindowDpiScale(window);
+            return !bounds.IsEmpty && Math.Abs(bounds.Width - width) < tolerance && Math.Abs(bounds.Height - height) < tolerance;
+        }
+
+        if (!forceNative)
+        {
+            try
+            {
+                var transform = (TransformPattern)window.GetCurrentPattern(TransformPattern.Pattern);
+                transform.Resize(width, height);
+                Until($"window resized to {width:0}x{height:0}", ReachedSize, seconds: 2);
+                return;
+            }
+            catch (Exception e) when (e is TimeoutException or InvalidOperationException or NotSupportedException or COMException)
+            {
+                // Fall back to the native resize when UI Automation cannot resize the window.
+            }
+        }
+
+        int handle = window.Current.NativeWindowHandle;
+        // Skip WM_WINDOWPOSCHANGING, whose default processing clamps the size to monitor limits.
+        const uint flags = 0x0002 | 0x0004 | 0x0010 | 0x0400; // NOMOVE, NOZORDER, NOACTIVATE, NOSENDCHANGING
+        try
+        {
+            if (!SetWindowPos(handle, 0, 0, 0, (int)Math.Round(width), (int)Math.Round(height), flags))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            Until($"window resized to {width:0}x{height:0}", ReachedSize);
+        }
+        catch (Exception e) when (e is TimeoutException or System.ComponentModel.Win32Exception)
+        {
+            var bounds = window.Current.BoundingRectangle;
+            double scale = WindowDpiScale(window);
+            var screen = System.Windows.Forms.Screen.FromHandle(handle);
+            throw new InvalidOperationException(
+                $"Window resize failed: target={width:0.##}x{height:0.##} px ({width / scale:0.##}x{height / scale:0.##} DIP), " +
+                $"actual={bounds.Width:0.##}x{bounds.Height:0.##} px ({bounds.Width / scale:0.##}x{bounds.Height / scale:0.##} DIP), " +
+                $"DPI={scale * 96:0.##}, screen={screen.Bounds}, work area={screen.WorkingArea}.", e);
+        }
+    }
+
+    public static void MoveWindow(AutomationElement window, double left, double top)
+    {
+        const uint flags = 0x0001 | 0x0004 | 0x0010; // NOSIZE, NOZORDER, NOACTIVATE
+        if (!SetWindowPos(window.Current.NativeWindowHandle, 0, (int)Math.Round(left), (int)Math.Round(top), 0, 0, flags))
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Could not position test window.");
+    }
+
+    public static void PositionWindowForMenu(AutomationElement window, AutomationElement menu)
+    {
+        var bounds = window.Current.BoundingRectangle;
+        var menuBounds = menu.Current.BoundingRectangle;
+        var work = System.Windows.Forms.Screen.FromHandle(window.Current.NativeWindowHandle).WorkingArea;
+        MoveWindow(window, Math.Ceiling(work.Left - (menuBounds.Left - bounds.Left)), work.Top);
+    }
+
+    public static nint SetPerMonitorV2DpiAwareness()
+    {
+        nint previous = SetThreadDpiAwarenessContext(new nint(-4));
+        if (previous == 0) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        return previous;
+    }
+
+    public static void RestoreDpiAwareness(nint previous)
+    {
+        if (SetThreadDpiAwarenessContext(previous) == 0)
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    public static WindowPlacement CaptureWindowPlacement(AutomationElement window)
+    {
+        var placement = new WindowPlacement { Length = Marshal.SizeOf<WindowPlacement>() };
+        if (!GetWindowPlacement(window.Current.NativeWindowHandle, ref placement))
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        return placement;
+    }
+
+    public static void RestoreWindowPlacement(AutomationElement window, WindowPlacement placement)
+    {
+        if (!SetWindowPlacement(window.Current.NativeWindowHandle, ref placement))
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WindowPlacement
+    {
+        public int Length, Flags, ShowCommand;
+        public System.Drawing.Point MinPosition, MaxPosition;
+        public NativeRect NormalPosition;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NativeRect
+    {
+        public int Left, Top, Right, Bottom;
     }
 
     public static void Close(Process process, AutomationElement window)
@@ -428,6 +518,21 @@ internal sealed class DesktopDriver(string executable, string artifacts, bool is
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(nint handle, nint insertAfter, int x, int y, int width, int height, uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern nint SetThreadDpiAwarenessContext(nint dpiContext);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowPlacement(nint handle, ref WindowPlacement placement);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPlacement(nint handle, ref WindowPlacement placement);
 
     [DllImport("user32.dll")]
     private static extern bool PrintWindow(nint handle, nint deviceContext, uint flags);
