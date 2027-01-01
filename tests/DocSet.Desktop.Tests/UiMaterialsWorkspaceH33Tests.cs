@@ -47,6 +47,8 @@ public sealed class UiMaterialsWorkspaceH33Tests(ITestOutputHelper output)
             harness.Shell.Section = ShellSection.Materials;
             var window = new MainWindow { DataContext = harness.Shell, Width = 1600, Height = 800, ShowInTaskbar = false };
             var view = window.MaterialsView;
+            // Keep the content width independent of the CI desktop's work area.
+            view.Width = 1400;
             var column = (ColumnDefinition)view.FindName("InspectorColumn");
             var main = (ColumnDefinition)view.FindName("MainAreaColumn");
             var tables = (Grid)view.FindName("TablesAndPickerGrid");
@@ -73,6 +75,7 @@ public sealed class UiMaterialsWorkspaceH33Tests(ITestOutputHelper output)
                 window.Show();
                 Layout();
                 Assert.True(view.IsVisible);
+                Assert.Equal(1400, view.ActualWidth, 1);
                 AssertSplit(430);
                 harness.Shell.Section = ShellSection.Object;
                 Layout();
@@ -82,6 +85,16 @@ public sealed class UiMaterialsWorkspaceH33Tests(ITestOutputHelper output)
                 harness.Shell.Section = ShellSection.Materials;
                 Layout();
                 Assert.True(view.IsVisible);
+                AssertSplit(510);
+                view.Width = 860;
+                Layout();
+                Assert.Equal(860, view.ActualWidth, 1);
+                AssertSplit(860 * 0.56);
+                Assert.Equal(510, UiSettings.Current.InspectorWidth);
+                Assert.Equal(510, harness.Shell.InspectorWidth);
+                view.Width = 1400;
+                Layout();
+                Assert.Equal(1400, view.ActualWidth, 1);
                 AssertSplit(510);
                 pane.ToggleFullscreenCommand!.Execute(null);
                 Layout();
