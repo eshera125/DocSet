@@ -636,6 +636,39 @@ public sealed class UiFoundationH31Tests
                 AutomationProperties.GetAutomationId(control) == "GlobalSearchTrigger");
             Assert.IsType<SolidColorBrush>(globalSearch.Background);
 
+            foreach (double width in new[] { 420d, 460d, 680d, 1360d })
+            {
+                window.Width = width;
+                harness.Shell.SetWindowWidth(width);
+                window.UpdateLayout();
+                var visibleControls = ExcelGridController.FindVisualChildren<Control>(bar)
+                    .Where(control => control.IsVisible && control is ButtonBase or MenuItem).ToArray();
+                Assert.Equal(harness.Shell.ShowSidebarToggle ? 11 : 10, visibleControls.Length);
+                Assert.Contains(visibleControls, control => AutomationProperties.GetName(control) == "Свернуть");
+                Assert.Contains(visibleControls, control => AutomationProperties.GetName(control) == "Развернуть");
+                Assert.Contains(visibleControls, control => AutomationProperties.GetName(control) == "Закрыть");
+                Assert.All(visibleControls, control =>
+                {
+                    var bounds = control.TransformToAncestor(bar).TransformBounds(new Rect(control.RenderSize));
+                    Assert.True(bounds.Width > 0 && bounds.Height > 0 &&
+                        new Rect(bar.RenderSize).Contains(bounds),
+                        $"{width}: {AutomationProperties.GetAutomationId(control) ?? control.GetType().Name}: {bounds} вне {bar.RenderSize}");
+                });
+                for (int i = 0; i < visibleControls.Length; i++)
+                {
+                    var first = visibleControls[i].TransformToAncestor(bar)
+                        .TransformBounds(new Rect(visibleControls[i].RenderSize));
+                    for (int j = i + 1; j < visibleControls.Length; j++)
+                    {
+                        var second = visibleControls[j].TransformToAncestor(bar)
+                            .TransformBounds(new Rect(visibleControls[j].RenderSize));
+                        Assert.False(first.Left < second.Right && second.Left < first.Right &&
+                            first.Top < second.Bottom && second.Top < first.Bottom,
+                            $"{width}: {first} перекрывает {second}");
+                    }
+                }
+            }
+
             harness.Shell.SetWindowWidth(1280);
             window.UpdateLayout();
             Assert.True(harness.Shell.ShowSidebarToggle);
