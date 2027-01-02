@@ -11,7 +11,7 @@ namespace DocSet.Desktop.Tests;
 public sealed class ReleaseUpdateTests
 {
     [Fact]
-    public void Production_updates_open_public_github_source_without_a_token()
+    public void Production_updates_open_direct_public_feed_without_credentials()
     {
         var locator = new TestVelopackLocator(ReleaseUpdates.ProductionId, "0.1.3", Path.GetTempPath());
         var manager = new ReleaseUpdates().OpenManager(locator);
@@ -19,12 +19,31 @@ public sealed class ReleaseUpdateTests
         Assert.NotNull(manager);
         Assert.Equal(ReleaseUpdates.ProductionId, manager!.AppId);
         Assert.True(manager.IsInstalled);
-        var source = ReleaseUpdates.ProductionSource();
-        Assert.Equal(new Uri(ReleaseUpdates.Repository), source.RepoUri);
-        Assert.False(source.Prerelease);
-        var authorization = typeof(GithubSource).GetProperty("Authorization", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(authorization);
-        Assert.Null(authorization!.GetValue(source));
+        var source = Assert.IsType<SimpleWebSource>(GetSource(manager));
+        Assert.Equal(new Uri("https://github.com/eshera125/DocSet/releases/latest/download"), source.BaseUri);
+        Assert.Empty(source.BaseUri.UserInfo);
+        Assert.Empty(source.BaseUri.Query);
+    }
+
+    [Fact]
+    public void Test_installation_uses_local_file_feed()
+    {
+        string? previous = Environment.GetEnvironmentVariable("DOCSET_TEST_UPDATE_FEED");
+        try
+        {
+            string feed = Path.GetTempPath();
+            Environment.SetEnvironmentVariable("DOCSET_TEST_UPDATE_FEED", feed);
+            var locator = new TestVelopackLocator(ReleaseUpdates.TestId, "0.1.3", feed);
+            var manager = new ReleaseUpdates().OpenManager(locator);
+
+            Assert.NotNull(manager);
+            var source = Assert.IsType<SimpleFileSource>(GetSource(manager!));
+            Assert.Equal(new DirectoryInfo(feed).FullName, source.BaseDirectory.FullName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DOCSET_TEST_UPDATE_FEED", previous);
+        }
     }
 
     [Fact]
@@ -33,6 +52,9 @@ public sealed class ReleaseUpdateTests
         var locator = new TestVelopackLocator("Other.App", "0.1.3", Path.GetTempPath());
         Assert.Null(new ReleaseUpdates().OpenManager(locator));
     }
+
+    private static object? GetSource(Velopack.UpdateManager manager) =>
+        typeof(Velopack.UpdateManager).GetProperty("Source", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(manager);
 
     [Fact]
     public void Update_is_blocked_by_pending_input_and_active_operation()

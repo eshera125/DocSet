@@ -11,6 +11,7 @@ namespace DocSet.Desktop.Updates;
 internal sealed class ReleaseUpdates
 {
     internal const string Repository = "https://github.com/eshera125/DocSet";
+    internal const string ProductionFeed = "https://github.com/eshera125/DocSet/releases/latest/download";
     internal const string ProductionId = "DocSet.Desktop";
     internal const string TestId = "DocSet.Desktop.UpdateTest";
     internal static bool IsTestInstallation => VelopackLocator.IsCurrentSet &&
@@ -36,8 +37,7 @@ internal sealed class ReleaseUpdates
         return new UpdateManager(ProductionSource(), locator: locator);
     }
 
-    internal static GithubSource ProductionSource() =>
-        new(Repository, accessToken: string.Empty, prerelease: false);
+    internal static SimpleWebSource ProductionSource() => new(ProductionFeed);
 
     internal static void ApplyAfterExit(UpdateManager manager, VelopackAsset asset)
     {
